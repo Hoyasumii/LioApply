@@ -27,6 +27,7 @@ src/
   ├── interfaces/              # ALL shared types/DTOs live here (never declare interfaces inside services/utils)
   │     ├── applications/        # JobApplicationDto, ApplicationEventDto, EmailSyncResultDto, Create/UpdateApplicationDto
   │     ├── apply/               # FormFieldSnapshot, FieldFillAction, ApplyDryRunPlan, ApplyExecutionResult
+  │     ├── cli/                 # CliCommandName, CliParseOptions, ParsedCliCommand
   │     ├── core/                # LioApplyOptions, PipelineDeps, ScrapeJobsParams, SearchAndClassifyOutput
   │     ├── health/              # HealthCheckResponseDto, PipelineExecutionMetrics, ScrapeExecutionStats
   │     ├── isearch/             # Provider/search shapes (IProviderConfig, ILocationOption, GoogleDorkOptions, ...)
@@ -50,7 +51,9 @@ src/
   │           ├── job-digest.formatter.ts   # Formatting (Presentation Layer)
   │           ├── job-history.repository.ts # Drizzle ORM PostgreSQL repository (Data Layer)
   │           └── task-service.service.ts   # Pipeline Orchestration (Application Layer)
-  ├── main.ts                    # One-shot bootstrap: runs pipeline and exits
+  ├── cli/                     # Subcommand router (router.ts) and NestJS runtime executor (runner.ts)
+  ├── cli.ts                   # Executable bin entrypoint (`lioapply` -> dist/cli.js; lazy-loads NestJS)
+  ├── main.ts                  # One-shot bootstrap (`node dist/main`; defaults to `search`)
   └── utils/                   # Pure, framework-agnostic helpers (no Nest/DI state)
         ├── browser.ts           # Chromium launch/args, default user-agent, lightweight stealth
         ├── collections.ts       # csv, arr, nonEmptyArr, pickNonEmptyRecord
