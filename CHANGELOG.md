@@ -5,6 +5,12 @@ All notable changes to **LioApply** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Isolated `@lioapply/*` Package Builds:** Added `tsconfig.build.json` and standalone `./dist` + `dependencies` manifests for `@lioapply/core`, `@lioapply/providers`, `@lioapply/cv`, and `@lioapply/apply` (`pnpm run build:packages`).
+- **Migrated `@lioapply/mcp` to `LioApply/mcp` (#12):** Removed the embedded MCP server from `src/packages/mcp` and updated `lioapply mcp` (`src/cli/runner.ts`) to delegate to `@lioapply/mcp` (`npx -y @lioapply/mcp`).
+
 ## [0.4.2] - 2026-12-16
 
 ### Added

@@ -14,14 +14,13 @@ The project is built on **NestJS** and follows a **Clean Architecture / Service-
 
 ### Directory Structure:
 ```text
-packages/                  # Workspace package manifests (@lioapply/core, @lioapply/providers, @lioapply/cv, @lioapply/apply, @lioapply/mcp)
+packages/                  # Workspace package manifests (@lioapply/core, @lioapply/providers, @lioapply/cv, @lioapply/apply)
 src/
   ├── packages/
   │     ├── core/          # @lioapply/core (createLioApply SDK, LioApplyCoreModule, System-One Classifier, Deduplication)
   │     ├── providers/     # @lioapply/providers & subpath exports (@lioapply/providers/linkedin, /linkedin-posts, /glassdoor, /remotar, /google-dork, ...)
   │     ├── cv/            # @lioapply/cv (createCvEngine SDK & LioApplyCvModule for ATS CV optimization + Typst PDF)
-  │     ├── apply/         # @lioapply/apply (createApplyEngine SDK, generic Playwright form inspection, dry-run & supervised submission)
-  │     └── mcp/           # @lioapply/mcp (Official Model Context Protocol JSON-RPC 2.0 server over stdio)
+  │     └── apply/         # @lioapply/apply (createApplyEngine SDK, generic Playwright form inspection, dry-run & supervised submission)
   ├── database/
   │     └── schema.ts            # Drizzle ORM table definitions, constraints and indexes
   ├── interfaces/              # ALL shared types/DTOs live here (never declare interfaces inside services/utils)
@@ -177,4 +176,4 @@ When running in listener mode (`node dist/main.js --listen`), NestJS exposes the
 - `@lioapply/providers`: `linkedin()`, `linkedinPosts()`, `glassdoor()` (com stealth + fallback JSON `__NEXT_DATA__`/`JSON-LD`), `remotar()`, `indeed()`, `remotive()`, `githubVagas()`, `weworkremotely()`, `rssFeed()`, `googleDork()` (backend nativo zero-key `ddg` com fallback automático para `serpapi` / `brave` / `google-cse` / `searxng`).
 - `@lioapply/cv`: `typstCvEngine(options)` and `LioApplyCvModule.register()`.
 - `@lioapply/apply`: `createApplyEngine(options)`, `LioApplyApplyModule.register()`, and Playwright browser primitives (`inspectApplicationForm`, `applyActionsToPage`, `submitApplicationPage`, `detectBlockingGateFromHtml`, `assertSafeExternalUrl`).
-- `@lioapply/mcp`: `pnpm run mcp` starts the JSON-RPC 2.0 MCP server over stdio (`lioapply_search_jobs`, `lioapply_get_classification_rubric`, `lioapply_classify_jobs`, `lioapply_optimize_cv`, `lioapply_list_applications`, `lioapply_track_application`, `lioapply_update_application_status`, `lioapply_prepare_application`, `lioapply_confirm_application`).
+- **MCP Server (`@lioapply/mcp`):** Hosted in the dedicated [`LioApply/mcp`](https://github.com/LioApply/mcp) repository using `@modelcontextprotocol/sdk`. `lioapply mcp` delegates to `npx -y @lioapply/mcp`.

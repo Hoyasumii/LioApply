@@ -31,7 +31,6 @@ import { remotive } from '@lioapply/providers/remotive';
 import { githubVagas } from '@lioapply/providers/github-vagas';
 import { weworkremotely } from '@lioapply/providers/rss';
 import { typstCvEngine, LioApplyCvModule } from '@lioapply/cv';
-import { createLioApplyMcpServer } from '@lioapply/mcp';
 
 describe('LioApply Injectable Packages (@lioapply/*)', () => {
   describe('@lioapply/providers & subpath imports', () => {
@@ -111,120 +110,8 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
     });
   });
 
-  describe('@lioapply/mcp (Official MCP Server)', () => {
-    it('handles JSON-RPC initialize, tools/list, and tools/call (lioapply_get_classification_rubric)', async () => {
-      const mcp = createLioApplyMcpServer({
-        providers: ['linkedin'],
-        applicationsFile: path.join(
-          os.tmpdir(),
-          `lioapply-mcp-test-${Date.now()}.json`,
-        ),
-      });
-
-      const initRes = await mcp.handleJsonRpcRequest({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'initialize',
-      });
-      expect(initRes?.result).toEqual(
-        expect.objectContaining({
-          serverInfo: { name: '@lioapply/mcp', version: '0.1.0' },
-        }),
-      );
-
-      const toolsRes = await mcp.handleJsonRpcRequest({
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'tools/list',
-      });
-      const toolNames = (toolsRes?.result as any).tools.map((t: any) => t.name);
-      expect(toolNames).toEqual([
-        'lioapply_search_jobs',
-        'lioapply_get_classification_rubric',
-        'lioapply_classify_jobs',
-        'lioapply_optimize_cv',
-        'lioapply_list_applications',
-        'lioapply_track_application',
-        'lioapply_update_application_status',
-        'lioapply_prepare_application',
-        'lioapply_confirm_application',
-      ]);
-
-      const callRes = await mcp.handleJsonRpcRequest({
-        jsonrpc: '2.0',
-        id: 3,
-        method: 'tools/call',
-        params: {
-          name: 'lioapply_get_classification_rubric',
-          arguments: {
-            candidates: [
-              {
-                title: 'Backend Developer Pleno',
-                company: 'Tech Co',
-                text: 'Node.js, TypeScript, NestJS',
-                url: 'https://example.com/1',
-              },
-            ],
-          },
-        },
-      });
-
-      const contentText = (callRes?.result as any).content[0].text;
-      const parsedRubric = JSON.parse(contentText);
-      expect(parsedRubric.state.job_candidates[0].title).toBe(
-        'Backend Developer Pleno',
-      );
-
-      const trackRes = await mcp.handleJsonRpcRequest({
-        jsonrpc: '2.0',
-        id: 4,
-        method: 'tools/call',
-        params: {
-          name: 'lioapply_track_application',
-          arguments: {
-            title: 'AI Engineer Pleno',
-            company: 'Acme AI',
-            url: 'https://jobs.ashbyhq.com/acme/1',
-            status: 'applied',
-          },
-        },
-      });
-      const trackedApp = JSON.parse((trackRes?.result as any).content[0].text);
-      expect(trackedApp.id).toBe(1);
-      expect(trackedApp.status).toBe('applied');
-
-      const updateRes = await mcp.handleJsonRpcRequest({
-        jsonrpc: '2.0',
-        id: 5,
-        method: 'tools/call',
-        params: {
-          name: 'lioapply_update_application_status',
-          arguments: {
-            id: 1,
-            status: 'interview',
-            summary: 'Entrevista agendada com tech lead',
-          },
-        },
-      });
-      expect(
-        JSON.parse((updateRes?.result as any).content[0].text).status,
-      ).toBe('interview');
-
-      const listRes = await mcp.handleJsonRpcRequest({
-        jsonrpc: '2.0',
-        id: 6,
-        method: 'tools/call',
-        params: {
-          name: 'lioapply_list_applications',
-          arguments: { includeEvents: true },
-        },
-      });
-      const listed = JSON.parse((listRes?.result as any).content[0].text);
-      expect(listed.summary.total).toBe(1);
-      expect(listed.applications[0].events).toHaveLength(2);
-    });
-
-    it('builds dynamic Glassdoor search URLs and rejects invalid JSON-RPC payloads', async () => {
+  describe('@lioapply/providers (extended)', () => {
+    it('builds dynamic Glassdoor search URLs', () => {
       const gd = glassdoor();
       const urlWithLoc = gd.buildSearchUrl('NodeJS', {
         label: 'Brasil',
@@ -239,14 +126,6 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
         workplaceTypes: ['remote'],
       });
       expect(urlNoLoc).toContain('SRCH_KO0,6.htm');
-
-      const mcp = createLioApplyMcpServer();
-      const invalidReq = await mcp.handleJsonRpcRequest(null as any);
-      expect(invalidReq).toEqual({
-        jsonrpc: '2.0',
-        id: null,
-        error: { code: -32600, message: 'Invalid Request' },
-      });
     });
 
     it('resolves new pluggable providers (#30) and parses JSON/RSS feeds without Playwright', async () => {

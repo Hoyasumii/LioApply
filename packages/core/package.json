@@ -1,14 +1,39 @@
 {
   "name": "@lioapply/core",
-  "version": "0.4.0",
+  "version": "0.4.2",
   "description": "LioApply Core Engine — System-One Multi-Provider Classifier, Deduplication, Config, and SDK",
-  "main": "../../dist/packages/core/index.js",
-  "types": "../../dist/packages/core/index.d.ts",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LioApply/LioApply.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/LioApply/LioApply#readme",
+  "bugs": {
+    "url": "https://github.com/LioApply/LioApply/issues"
+  },
+  "main": "./dist/packages/core/index.js",
+  "types": "./dist/packages/core/index.d.ts",
   "exports": {
     ".": {
-      "types": "../../dist/packages/core/index.d.ts",
-      "default": "../../dist/packages/core/index.js"
+      "types": "./dist/packages/core/index.d.ts",
+      "default": "./dist/packages/core/index.js"
     }
   },
-  "license": "AGPL-3.0-only"
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.1",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.21.0",
+    "reflect-metadata": "^0.2.2",
+    "yaml": "^2.9.1"
+  }
 }

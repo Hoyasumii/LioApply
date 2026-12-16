@@ -19,9 +19,11 @@ export {
   type ApplicationsSummaryDto,
   type ApplicationStatus,
   type CreateApplicationInput,
+  CreateApplicationDto,
   type EmailSyncResultDto,
   type JobApplicationDto,
   type UpdateApplicationInput,
+  UpdateApplicationDto,
 } from '../../interfaces/applications/application.interface';
 export { ApplicationRepository } from '../../repositories/application.repository';
 export { ApplicationTrackingService } from '../../services/applications/application-tracking.service';

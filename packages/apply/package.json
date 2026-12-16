@@ -1,14 +1,38 @@
 {
   "name": "@lioapply/apply",
-  "version": "0.4.0",
+  "version": "0.4.2",
   "description": "LioApply Generic Playwright Form Inspection, Dry-Run & Supervised AutoApply Engine",
-  "main": "../../dist/packages/apply/index.js",
-  "types": "../../dist/packages/apply/index.d.ts",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LioApply/LioApply.git",
+    "directory": "packages/apply"
+  },
+  "homepage": "https://github.com/LioApply/LioApply#readme",
+  "bugs": {
+    "url": "https://github.com/LioApply/LioApply/issues"
+  },
+  "main": "./dist/packages/apply/index.js",
+  "types": "./dist/packages/apply/index.d.ts",
   "exports": {
     ".": {
-      "types": "../../dist/packages/apply/index.d.ts",
-      "default": "../../dist/packages/apply/index.js"
+      "types": "./dist/packages/apply/index.d.ts",
+      "default": "./dist/packages/apply/index.js"
     }
   },
-  "license": "AGPL-3.0-only"
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.1",
+    "playwright": "^1.60.0",
+    "reflect-metadata": "^0.2.2",
+    "yaml": "^2.9.1"
+  }
 }

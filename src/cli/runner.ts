@@ -1,10 +1,10 @@
 import { INestApplicationContext, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppModule } from '../app.module';
 import { ParsedCliCommand } from '../interfaces/cli/cli.interface';
-import { createLioApplyMcpServer } from '../packages/mcp';
 import { AutoApplyService } from '../services/apply/apply.service';
 import { CvOptimizationService } from '../services/cv/cv-optimization.service';
 import { TaskService } from '../services/task-service/task-service.service';
@@ -131,7 +131,17 @@ export async function executeCliCommand(
   const logger = new Logger('Bootstrap');
 
   if (parsed.command === 'mcp') {
-    await createLioApplyMcpServer().startStdio();
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn('npx', ['-y', '@lioapply/mcp'], {
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+      });
+      child.on('error', reject);
+      child.on('exit', (code) => {
+        if (code && code !== 0) process.exitCode = code;
+        resolve();
+      });
+    });
     return;
   }
 

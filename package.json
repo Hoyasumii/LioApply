@@ -41,6 +41,7 @@
   ],
   "scripts": {
     "build": "nest build && node -e \"require('fs').chmodSync('dist/cli.js', 0o755)\"",
+    "build:packages": "for d in packages/core packages/providers packages/cv packages/apply; do npx tsc -p \"$d/tsconfig.build.json\" || exit 1; done",
     "prepublishOnly": "npm run build",
     "postinstall": "node scripts/postinstall.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -119,7 +120,6 @@
       "^@lioapply/providers$": "<rootDir>/packages/providers/index.ts",
       "^@lioapply/providers/(.*)$": "<rootDir>/packages/providers/$1.ts",
       "^@lioapply/cv$": "<rootDir>/packages/cv/index.ts",
-      "^@lioapply/mcp$": "<rootDir>/packages/mcp/index.ts",
       "^@lioapply/apply$": "<rootDir>/packages/apply/index.ts"
     },
     "transform": {
