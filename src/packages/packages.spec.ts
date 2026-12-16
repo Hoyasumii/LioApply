@@ -115,7 +115,10 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
     it('handles JSON-RPC initialize, tools/list, and tools/call (lioapply_get_classification_rubric)', async () => {
       const mcp = createLioApplyMcpServer({
         providers: ['linkedin'],
-        applicationsFile: path.join(os.tmpdir(), `lioapply-mcp-test-${Date.now()}.json`),
+        applicationsFile: path.join(
+          os.tmpdir(),
+          `lioapply-mcp-test-${Date.now()}.json`,
+        ),
       });
 
       const initRes = await mcp.handleJsonRpcRequest({
@@ -196,16 +199,25 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
         method: 'tools/call',
         params: {
           name: 'lioapply_update_application_status',
-          arguments: { id: 1, status: 'interview', summary: 'Entrevista agendada com tech lead' },
+          arguments: {
+            id: 1,
+            status: 'interview',
+            summary: 'Entrevista agendada com tech lead',
+          },
         },
       });
-      expect(JSON.parse((updateRes?.result as any).content[0].text).status).toBe('interview');
+      expect(
+        JSON.parse((updateRes?.result as any).content[0].text).status,
+      ).toBe('interview');
 
       const listRes = await mcp.handleJsonRpcRequest({
         jsonrpc: '2.0',
         id: 6,
         method: 'tools/call',
-        params: { name: 'lioapply_list_applications', arguments: { includeEvents: true } },
+        params: {
+          name: 'lioapply_list_applications',
+          arguments: { includeEvents: true },
+        },
       });
       const listed = JSON.parse((listRes?.result as any).content[0].text);
       expect(listed.summary.total).toBe(1);
@@ -214,10 +226,18 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
 
     it('builds dynamic Glassdoor search URLs and rejects invalid JSON-RPC payloads', async () => {
       const gd = glassdoor();
-      const urlWithLoc = gd.buildSearchUrl('NodeJS', { label: 'Brasil', locationQuery: 'brasil', workplaceTypes: ['remote'], providerParams: { glassdoorLocationId: '36' } });
+      const urlWithLoc = gd.buildSearchUrl('NodeJS', {
+        label: 'Brasil',
+        locationQuery: 'brasil',
+        workplaceTypes: ['remote'],
+        providerParams: { glassdoorLocationId: '36' },
+      });
       expect(urlWithLoc).toContain('SRCH_IL.0,6_IC36.htm');
 
-      const urlNoLoc = gd.buildSearchUrl('NodeJS', { label: 'Remoto', workplaceTypes: ['remote'] });
+      const urlNoLoc = gd.buildSearchUrl('NodeJS', {
+        label: 'Remoto',
+        workplaceTypes: ['remote'],
+      });
       expect(urlNoLoc).toContain('SRCH_KO0,6.htm');
 
       const mcp = createLioApplyMcpServer();
@@ -230,8 +250,18 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
     });
 
     it('resolves new pluggable providers (#30) and parses JSON/RSS feeds without Playwright', async () => {
-      const resolved = resolveProviders(['indeed', 'remotive', 'github-vagas', 'weworkremotely']);
-      expect(resolved.map((p) => p.name)).toEqual(['indeed', 'remotive', 'github-vagas', 'weworkremotely']);
+      const resolved = resolveProviders([
+        'indeed',
+        'remotive',
+        'github-vagas',
+        'weworkremotely',
+      ]);
+      expect(resolved.map((p) => p.name)).toEqual([
+        'indeed',
+        'remotive',
+        'github-vagas',
+        'weworkremotely',
+      ]);
 
       expect(
         indeed().buildSearchUrl('Node.js Developer', {
@@ -243,7 +273,9 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
       expect(remotive().buildSearchUrl('TypeScript')).toBe(
         'https://remotive.com/api/remote-jobs?category=software-dev&search=TypeScript&limit=25',
       );
-      expect(githubVagas().buildSearchUrl('NestJS')).toContain('https://api.github.com/search/issues?q=');
+      expect(githubVagas().buildSearchUrl('NestJS')).toContain(
+        'https://api.github.com/search/issues?q=',
+      );
       expect(weworkremotely().buildSearchUrl('React')).toBe(
         'https://weworkremotely.com/remote-jobs/search.rss?term=React',
       );
@@ -256,7 +288,8 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
               company_name: 'Acme Global',
               url: 'https://remotive.com/remote-jobs/software-dev/full-stack-1',
               candidate_required_location: 'LATAM',
-              description: '<p>Looking for a <b>Node.js</b> and React engineer.</p>',
+              description:
+                '<p>Looking for a <b>Node.js</b> and React engineer.</p>',
             },
           ],
         },
@@ -269,13 +302,16 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
         location: 'LATAM',
         url: 'https://remotive.com/remote-jobs/software-dev/full-stack-1',
       });
-      expect(remotivePosts[0].text).toContain('Looking for a Node.js and React engineer.');
+      expect(remotivePosts[0].text).toContain(
+        'Looking for a Node.js and React engineer.',
+      );
 
       const ghPosts = parseGithubIssuesPayload(
         {
           items: [
             {
-              title: '[Remoto] Desenvolvedor Backend Node.js Pleno na TechBrasil',
+              title:
+                '[Remoto] Desenvolvedor Backend Node.js Pleno na TechBrasil',
               html_url: 'https://github.com/backend-br/vagas/issues/9999',
               labels: [{ name: 'Remoto' }, { name: 'Pleno' }],
               body: 'Atuação 100% remota com Node.js, NestJS e PostgreSQL.',
@@ -304,7 +340,10 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
             <description>Swift mobile role</description>
           </item>
         </channel></rss>`;
-      const rssPosts = parseRssFeedXml(rssXml, { query: 'Node.js', locationLabel: 'Remoto' });
+      const rssPosts = parseRssFeedXml(rssXml, {
+        query: 'Node.js',
+        locationLabel: 'Remoto',
+      });
       expect(rssPosts).toHaveLength(1);
       expect(rssPosts[0]).toMatchObject({
         title: 'Backend Node.js Developer',
@@ -342,8 +381,12 @@ describe('LioApply Injectable Packages (@lioapply/*)', () => {
     };
 
     it('throws a clear error on unknown provider names instead of silently falling back to defaults', () => {
-      expect(() => resolveProviders(['indeeed'])).toThrow(/Provider desconhecido: "indeeed"/);
-      expect(() => resolveProviders(['linkedin', 'desconhecido'])).toThrow(/Providers disponíveis:/);
+      expect(() => resolveProviders(['indeeed'])).toThrow(
+        /Provider desconhecido: "indeeed"/,
+      );
+      expect(() => resolveProviders(['linkedin', 'desconhecido'])).toThrow(
+        /Providers disponíveis:/,
+      );
     });
 
     it('resolves YAML search.providers when LioApplyCoreModule.register() omits providers', async () => {
@@ -366,8 +409,14 @@ search:
       const providers = moduleRef.get(LIOAPPLY_PROVIDERS);
       const lio = moduleRef.get<LioApplyInstance>(LIOAPPLY_INSTANCE);
 
-      expect(providers.map((p: { name: string }) => p.name)).toEqual(['indeed', 'remotive']);
-      expect(lio.getProviders().map((p) => p.name)).toEqual(['indeed', 'remotive']);
+      expect(providers.map((p: { name: string }) => p.name)).toEqual([
+        'indeed',
+        'remotive',
+      ]);
+      expect(lio.getProviders().map((p) => p.name)).toEqual([
+        'indeed',
+        'remotive',
+      ]);
 
       await moduleRef.close();
     });
@@ -410,14 +459,22 @@ search:
       workplaceTypes: ["remote"]
 `);
 
-      const scrapeSpy = jest.spyOn(PlaywrightService.prototype, 'scrapeProviders').mockResolvedValue([]);
+      const scrapeSpy = jest
+        .spyOn(PlaywrightService.prototype, 'scrapeProviders')
+        .mockResolvedValue([]);
 
       const moduleRef = await Test.createTestingModule({
         imports: [LioApplyCoreModule.register({ profile: yamlPath })],
         providers: [
           TaskService,
           { provide: WhatsappService, useValue: { sendMessage: jest.fn() } },
-          { provide: JobHistoryRepository, useValue: { getRecentJobs: jest.fn().mockResolvedValue([]), save: jest.fn() } },
+          {
+            provide: JobHistoryRepository,
+            useValue: {
+              getRecentJobs: jest.fn().mockResolvedValue([]),
+              save: jest.fn(),
+            },
+          },
         ],
       }).compile();
 
@@ -426,7 +483,10 @@ search:
 
       expect(scrapeSpy).toHaveBeenCalledTimes(1);
       const calledProviders = scrapeSpy.mock.calls[0][0];
-      expect(calledProviders.map((p) => p.name)).toEqual(['indeed', 'remotive']);
+      expect(calledProviders.map((p) => p.name)).toEqual([
+        'indeed',
+        'remotive',
+      ]);
 
       await moduleRef.close();
     });

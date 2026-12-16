@@ -1,6 +1,9 @@
 import type { Logger } from '@nestjs/common';
 import type { JobConfigService } from '../../config/job-config.service';
-import type { BuiltinProviderName, PlaywrightService } from '../../packages/providers';
+import type {
+  BuiltinProviderName,
+  PlaywrightService,
+} from '../../packages/providers';
 import type { ClassifierService } from '../../services/classifier/classifier.service';
 import type { JobDigestFormatter } from '../../services/task-service/job-digest.formatter';
 import type { JobDeduplicationService } from '../../utils/deduplication';
@@ -8,7 +11,10 @@ import type { NormalizedCandidateJob } from '../JobCandidateInput/IjobcandidateI
 import type { ClassifierProviderConfig } from '../classifier/classifier.interface';
 import type { UserProfileCriteria } from '../classifier/system-one.interface';
 import type { PipelineExecutionMetrics } from '../health/health.interface';
-import type { ILocationOption, IProviderConfig } from '../isearch/isearch.interface';
+import type {
+  ILocationOption,
+  IProviderConfig,
+} from '../isearch/isearch.interface';
 import type { ApprovedJobDto } from '../job-digest/job-digest.interface';
 
 export interface CvOptimizationInput {

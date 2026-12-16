@@ -5,6 +5,12 @@ All notable changes to **LioApply** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-16
+
+### Added
+- **Interactive CLI Onboarding & Global `lioapply` Binary:** Running `lioapply` in a TTY now launches an interactive onboarding and slash-command shell (`src/cli/interactive.ts`, `env-setup.ts`, `infra.ts`, `banner.ts`) with `/provider`, `/cv`, `/whatsapp_instance`, `/up`, `/search`, `/help`, and `/exit`.
+- **npm Publishing Readiness:** Added `scripts/postinstall.js` (Playwright Chromium setup outside git checkouts/CI), `.github/workflows/publish-npm.yml` (tag-triggered npm publish with provenance), `files` whitelist in `package.json`, and `AGPL-3.0-only` `LICENSE` across root and workspace packages.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { JobConfigService } from '../../config/job-config.service';
 import {
   ClassifierProvider,
@@ -8,15 +14,34 @@ import {
   type JobEvaluationResult,
 } from '../../interfaces/classifier/classifier.interface';
 import { JobCandidateInput } from '../../interfaces/JobCandidateInput/IjobcandidateInput';
-import { BaseCvData, CvTailoredPatchDto, TailoredCvEvaluation, type JobPostingInfo } from '../../interfaces/cv/cv.interface';
+import {
+  BaseCvData,
+  CvTailoredPatchDto,
+  TailoredCvEvaluation,
+  type JobPostingInfo,
+} from '../../interfaces/cv/cv.interface';
 import { csv } from '../../utils/collections';
-import { evaluateJobFitWithJev, evaluateJobsBatchWithSystemOne, evaluateTailoredCvWithJev } from '../../utils/jev';
+import {
+  evaluateJobFitWithJev,
+  evaluateJobsBatchWithSystemOne,
+  evaluateTailoredCvWithJev,
+} from '../../utils/jev';
 import { AllProvidersExhaustedError } from '../../utils/provider-fallback';
 import { CLASSIFIER_PROVIDERS, createProviders } from './providers';
-import { SystemOneClient, UserProfileCriteria } from '../../interfaces/classifier/system-one.interface';
+import {
+  SystemOneClient,
+  UserProfileCriteria,
+} from '../../interfaces/classifier/system-one.interface';
 
-const AUTO_PRIORITY: ClassifierProviderType[] = ['groq', 'gemini', 'openrouter', 'jev'];
-const unconfiguredResult = (reason = 'Classificador não configurado (chave ausente).'): JobEvaluationResult => ({
+const AUTO_PRIORITY: ClassifierProviderType[] = [
+  'groq',
+  'gemini',
+  'openrouter',
+  'jev',
+];
+const unconfiguredResult = (
+  reason = 'Classificador não configurado (chave ausente).',
+): JobEvaluationResult => ({
   shouldApply: false,
   score: 0,
   reason,
@@ -32,7 +57,8 @@ export class ClassifierService implements OnModuleInit {
 
   constructor(
     @Optional() private readonly configService: JobConfigService | undefined,
-    @Inject(CLASSIFIER_PROVIDERS) private readonly providers: ClassifierProvider[],
+    @Inject(CLASSIFIER_PROVIDERS)
+    private readonly providers: ClassifierProvider[],
   ) {}
 
   onModuleInit() {
@@ -46,9 +72,14 @@ export class ClassifierService implements OnModuleInit {
     this.lastExhaustedError = null;
 
     const yaml = this.configService?.getClassifierConfig?.();
-    const requested = (override?.provider || process.env.CLASSIFIER_PROVIDER || yaml?.provider || 'auto')
+    const requested = (
+      override?.provider ||
+      process.env.CLASSIFIER_PROVIDER ||
+      yaml?.provider ||
+      'auto'
+    )
       .trim()
-      .toLowerCase() as ClassifierProviderType;
+      .toLowerCase();
     const id = this.resolveProviderId(requested, override);
 
     const provider = this.providers.find((p) => p.id === id);
@@ -65,16 +96,25 @@ export class ClassifierService implements OnModuleInit {
       provider: id,
       apiKey: override?.apiKey || process.env.CLASSIFIER_API_KEY,
       model: override?.model || process.env.CLASSIFIER_MODEL || yaml?.model,
-      baseUrl: override?.baseUrl || process.env.CLASSIFIER_BASE_URL || yaml?.baseUrl,
+      baseUrl:
+        override?.baseUrl || process.env.CLASSIFIER_BASE_URL || yaml?.baseUrl,
     });
     if (!resolution) return;
 
     this.client = resolution.client;
     this.activeProviderName = resolution.name;
-    this.resolutions = [resolution, ...this.buildFallbackResolutions(id, yaml, override)];
+    this.resolutions = [
+      resolution,
+      ...this.buildFallbackResolutions(id, yaml, override),
+    ];
     const fallbackNames = this.resolutions.slice(1).map((r) => r.name);
-    const fallbackSuffix = fallbackNames.length > 0 ? ` | fallbacks: ${fallbackNames.join(' → ')}` : '';
-    this.logger.log(`✅ Classificador System-One inicializado com provider: ${resolution.name}${fallbackSuffix}`);
+    const fallbackSuffix =
+      fallbackNames.length > 0
+        ? ` | fallbacks: ${fallbackNames.join(' → ')}`
+        : '';
+    this.logger.log(
+      `✅ Classificador System-One inicializado com provider: ${resolution.name}${fallbackSuffix}`,
+    );
   }
 
   private buildFallbackResolutions(
@@ -85,13 +125,20 @@ export class ClassifierService implements OnModuleInit {
     const envFallbacks = process.env.CLASSIFIER_FALLBACK_PROVIDERS
       ? csv(process.env.CLASSIFIER_FALLBACK_PROVIDERS)
       : undefined;
-    const explicitList = override?.fallbackProviders || envFallbacks || yaml?.fallbackProviders;
+    const explicitList =
+      override?.fallbackProviders || envFallbacks || yaml?.fallbackProviders;
 
     const candidateIds: string[] = explicitList?.length
-      ? explicitList.map((x) => (x.trim().toLowerCase() === 'systemone' ? 'jev' : x.trim().toLowerCase()))
+      ? explicitList.map((x) =>
+          x.trim().toLowerCase() === 'systemone'
+            ? 'jev'
+            : x.trim().toLowerCase(),
+        )
       : [
           ...AUTO_PRIORITY,
-          ...this.providers.map((p) => p.id).filter((pid) => !AUTO_PRIORITY.includes(pid)),
+          ...this.providers
+            .map((p) => p.id)
+            .filter((pid) => !AUTO_PRIORITY.includes(pid)),
         ];
 
     const seen = new Set<string>([primaryId, 'none']);
@@ -104,7 +151,11 @@ export class ClassifierService implements OnModuleInit {
       const prov = this.providers.find((p) => p.id === candidateId);
       if (!prov) continue;
       const explicitlyRequested = Boolean(explicitList?.length);
-      if (!prov.isConfigured() && !(explicitlyRequested && prov.id === 'ollama')) continue;
+      if (
+        !prov.isConfigured() &&
+        !(explicitlyRequested && prov.id === 'ollama')
+      )
+        continue;
 
       const res = prov.createClient({ provider: prov.id });
       if (res) fallbacks.push(res);
@@ -117,8 +168,11 @@ export class ClassifierService implements OnModuleInit {
     requested: ClassifierProviderType,
     override?: Partial<ClassifierProviderConfig>,
   ): ClassifierProviderType {
-    if (requested !== 'auto') return requested === 'systemone' ? 'jev' : requested;
-    const detected = AUTO_PRIORITY.find((id) => this.providers.find((p) => p.id === id)?.isConfigured());
+    if (requested !== 'auto')
+      return requested === 'systemone' ? 'jev' : requested;
+    const detected = AUTO_PRIORITY.find((id) =>
+      this.providers.find((p) => p.id === id)?.isConfigured(),
+    );
     if (detected) return detected;
     if (override?.baseUrl || process.env.CLASSIFIER_BASE_URL) return 'ollama';
     if (override?.apiKey || process.env.CLASSIFIER_API_KEY) return 'openrouter';
@@ -126,10 +180,16 @@ export class ClassifierService implements OnModuleInit {
   }
 
   getActiveProviderName = (): string => this.activeProviderName;
-  getFallbackProviderNames = (): string[] => this.resolutions.slice(1).map((r) => r.name);
-  getLastExhaustedError = (): AllProvidersExhaustedError | null => this.lastExhaustedError;
+  getFallbackProviderNames = (): string[] =>
+    this.resolutions.slice(1).map((r) => r.name);
+  getLastExhaustedError = (): AllProvidersExhaustedError | null =>
+    this.lastExhaustedError;
 
-  setClientForTesting(client: SystemOneClient, name = 'test', fallbacks: ClassifierResolution[] = []): void {
+  setClientForTesting(
+    client: SystemOneClient,
+    name = 'test',
+    fallbacks: ClassifierResolution[] = [],
+  ): void {
     this.client = client;
     this.activeProviderName = name;
     this.resolutions = [{ client, name }, ...fallbacks];
@@ -165,29 +225,43 @@ export class ClassifierService implements OnModuleInit {
         errors.push(`[${current.name}] ${msg}`);
         const next = chain[idx + 1];
         if (next) {
-          this.logger.warn(`⚠️ Falha em ${operationLabel} com ${current.name} (${msg}). Acionando fallback: ${next.name}...`);
+          this.logger.warn(
+            `⚠️ Falha em ${operationLabel} com ${current.name} (${msg}). Acionando fallback: ${next.name}...`,
+          );
         } else {
-          this.logger.error(`❌ Todos os providers de classificação falharam em ${operationLabel}: ${errors.join(' | ')}`);
+          this.logger.error(
+            `❌ Todos os providers de classificação falharam em ${operationLabel}: ${errors.join(' | ')}`,
+          );
         }
       }
     }
 
-    this.lastExhaustedError = new AllProvidersExhaustedError('classifier', attempted, errors);
+    this.lastExhaustedError = new AllProvidersExhaustedError(
+      'classifier',
+      attempted,
+      errors,
+    );
     throw this.lastExhaustedError;
   }
 
-  async evaluateJob(job: JobCandidateInput, profile: UserProfileCriteria): Promise<JobEvaluationResult> {
+  async evaluateJob(
+    job: JobCandidateInput,
+    profile: UserProfileCriteria,
+  ): Promise<JobEvaluationResult> {
     const chain = this.ensureResolutions();
     if (chain.length === 0) return unconfiguredResult();
 
     try {
-      const { shouldApply, score, reason } = await this.runWithFallback('avaliação individual', (res) =>
-        evaluateJobFitWithJev(res.client, job, profile),
+      const { shouldApply, score, reason } = await this.runWithFallback(
+        'avaliação individual',
+        (res) => evaluateJobFitWithJev(res.client, job, profile),
       );
       return { shouldApply, score, reason };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return unconfiguredResult(`Erro na avaliação com o classificador: ${message}`);
+      return unconfiguredResult(
+        `Erro na avaliação com o classificador: ${message}`,
+      );
     }
   }
 
@@ -200,7 +274,8 @@ export class ClassifierService implements OnModuleInit {
     if (chain.length === 0) return jobs.map(() => unconfiguredResult());
     this.lastExhaustedError = null;
 
-    const safeBatchSize = Number.isFinite(batchSize) && batchSize >= 1 ? Math.floor(batchSize) : 10;
+    const safeBatchSize =
+      Number.isFinite(batchSize) && batchSize >= 1 ? Math.floor(batchSize) : 10;
     const results: JobEvaluationResult[] = [];
     const totalBatches = Math.ceil(jobs.length / safeBatchSize);
 
@@ -208,25 +283,43 @@ export class ClassifierService implements OnModuleInit {
       const chunk = jobs.slice(i, i + safeBatchSize);
       const batchNum = Math.floor(i / safeBatchSize) + 1;
       try {
-        const evaluations = await this.runWithFallback(`lote ${batchNum}/${totalBatches}`, async (res) => {
-          this.logger.log(`📤 Enviando lote ${batchNum}/${totalBatches} (${chunk.length} vagas) para ${res.name}...`);
-          const evs = await evaluateJobsBatchWithSystemOne(res.client, chunk, profile);
-          if (evs.length !== chunk.length) {
-            throw new Error(`Tamanho da resposta do lote (${evs.length}) difere do chunk (${chunk.length}).`);
-          }
-          const approvedCount = evs.filter((e) => e.shouldApply).length;
-          const maxScore = Math.max(0, ...evs.map((e) => e.score));
-          this.logger.log(
-            `📥 Resposta de ${res.name} (lote ${batchNum}/${totalBatches}): ${approvedCount}/${chunk.length} aprovadas (maior score: ${maxScore}%).`,
-          );
-          return evs;
-        });
-        results.push(...evaluations.map(({ shouldApply, score, reason }) => ({ shouldApply, score, reason })));
+        const evaluations = await this.runWithFallback(
+          `lote ${batchNum}/${totalBatches}`,
+          async (res) => {
+            this.logger.log(
+              `📤 Enviando lote ${batchNum}/${totalBatches} (${chunk.length} vagas) para ${res.name}...`,
+            );
+            const evs = await evaluateJobsBatchWithSystemOne(
+              res.client,
+              chunk,
+              profile,
+            );
+            if (evs.length !== chunk.length) {
+              throw new Error(
+                `Tamanho da resposta do lote (${evs.length}) difere do chunk (${chunk.length}).`,
+              );
+            }
+            const approvedCount = evs.filter((e) => e.shouldApply).length;
+            const maxScore = Math.max(0, ...evs.map((e) => e.score));
+            this.logger.log(
+              `📥 Resposta de ${res.name} (lote ${batchNum}/${totalBatches}): ${approvedCount}/${chunk.length} aprovadas (maior score: ${maxScore}%).`,
+            );
+            return evs;
+          },
+        );
+        results.push(
+          ...evaluations.map(({ shouldApply, score, reason }) => ({
+            shouldApply,
+            score,
+            reason,
+          })),
+        );
       } catch (error) {
         this.logger.warn(
           `Falha no lote (${chunk.length} vagas) em todos os providers; tentando avaliação individual: ${error instanceof Error ? error.message : String(error)}`,
         );
-        for (const job of chunk) results.push(await this.evaluateJob(job, profile));
+        for (const job of chunk)
+          results.push(await this.evaluateJob(job, profile));
       }
     }
     return results;
@@ -239,14 +332,32 @@ export class ClassifierService implements OnModuleInit {
   ): Promise<TailoredCvEvaluation> {
     const chain = this.ensureResolutions();
     if (chain.length === 0) {
-      return { isCredible: true, credibilityProbability: 1, atsScore: 85, summaryReason: 'Currículo adaptado para ATS.' };
+      return {
+        isCredible: true,
+        credibilityProbability: 1,
+        atsScore: 85,
+        summaryReason: 'Currículo adaptado para ATS.',
+      };
     }
     for (let idx = 0; idx < chain.length; idx++) {
-      const res = await evaluateTailoredCvWithJev(chain[idx].client, baseCv, tailoredPatch, jobInfo);
-      if (res.atsScore > 0 || res.isCredible || idx === chain.length - 1) return res;
-      this.logger.warn(`⚠️ Falha ao auditar CV com ${chain[idx].name}. Tentando fallback: ${chain[idx + 1].name}...`);
+      const res = await evaluateTailoredCvWithJev(
+        chain[idx].client,
+        baseCv,
+        tailoredPatch,
+        jobInfo,
+      );
+      if (res.atsScore > 0 || res.isCredible || idx === chain.length - 1)
+        return res;
+      this.logger.warn(
+        `⚠️ Falha ao auditar CV com ${chain[idx].name}. Tentando fallback: ${chain[idx + 1].name}...`,
+      );
     }
-    return evaluateTailoredCvWithJev(chain[0].client, baseCv, tailoredPatch, jobInfo);
+    return evaluateTailoredCvWithJev(
+      chain[0].client,
+      baseCv,
+      tailoredPatch,
+      jobInfo,
+    );
   }
 }
 

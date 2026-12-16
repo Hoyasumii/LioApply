@@ -51,8 +51,8 @@ src/
   │           ├── job-digest.formatter.ts   # Formatting (Presentation Layer)
   │           ├── job-history.repository.ts # Drizzle ORM PostgreSQL repository (Data Layer)
   │           └── task-service.service.ts   # Pipeline Orchestration (Application Layer)
-  ├── cli/                     # Subcommand router (router.ts) and NestJS runtime executor (runner.ts)
-  ├── cli.ts                   # Executable bin entrypoint (`lioapply` -> dist/cli.js; lazy-loads NestJS)
+  ├── cli/                     # Subcommand router (router.ts), NestJS runtime executor (runner.ts), interactive onboarding shell (interactive.ts, env-setup.ts, infra.ts, banner.ts)
+  ├── cli.ts                   # Executable bin entrypoint (`lioapply` -> dist/cli.js; lazy-loads NestJS, defaults to `interactive` in TTY)
   ├── main.ts                  # One-shot bootstrap (`node dist/main`; defaults to `search`)
   └── utils/                   # Pure, framework-agnostic helpers (no Nest/DI state)
         ├── browser.ts           # Chromium launch/args, default user-agent, lightweight stealth
@@ -130,6 +130,8 @@ Technical context, libraries, and coding guidelines:
 
 Common commands and pipeline validation tasks:
 
+- **Global CLI (`npm i -g lioapply`):**
+  Running `lioapply` in a TTY launches the interactive onboarding & slash-command shell (`/provider`, `/cv`, `/whatsapp_instance`, `/up`, `/search`, `/help`, `/exit`), bootstrapping `.env`, `jobs.config.yaml`, `cv.base.yaml`, and Docker containers (`postgres` + `evolution-api`) as needed. Non-TTY or explicit subcommands (`lioapply search`, `lioapply cv`, `lioapply apply`, `lioapply listen`, `lioapply mcp`) route directly via `src/cli/router.ts`.
 - **Running Locally (one-shot):** 
   ```bash
   pnpm start:dev

@@ -139,9 +139,7 @@ describe('CV Optimization Pipeline Services', () => {
         jobId: 7,
       });
       expect(
-        parseCvCommand(
-          '/cv Vaga Desenvolvedor React Pleno com TypeScript',
-        ),
+        parseCvCommand('/cv Vaga Desenvolvedor React Pleno com TypeScript'),
       ).toEqual({
         type: 'custom',
         input: 'Vaga Desenvolvedor React Pleno com TypeScript',
@@ -188,7 +186,9 @@ describe('CV Optimization Pipeline Services', () => {
       process.env.WHATSAPP_NUMBER = '5579988043018';
 
       const metadataService = new JobPageMetadataService();
-      jest.spyOn(metadataService, 'fetch').mockResolvedValue({ title: '', description: '' });
+      jest
+        .spyOn(metadataService, 'fetch')
+        .mockResolvedValue({ title: '', description: '' });
       const cvOptService = new CvOptimizationService(
         mockConfigService as any,
         mockHistoryRepo as any,
@@ -326,7 +326,12 @@ describe('CV Optimization Pipeline Services', () => {
           getConfig: () => ({ cvOptimization: { provider: 'deepseek' } }),
         } as any);
 
-        expect(new CvLlmService(customCfgService, customProviders).resolveLlmProvider()).toMatchObject({
+        expect(
+          new CvLlmService(
+            customCfgService,
+            customProviders,
+          ).resolveLlmProvider(),
+        ).toMatchObject({
           provider: 'deepseek',
           model: 'deepseek-chat',
           baseUrl: 'https://api.deepseek.com/v1/chat/completions',
@@ -337,10 +342,17 @@ describe('CV Optimization Pipeline Services', () => {
     });
 
     it('handles Evolution webhook commands and ignores unrelated messages', async () => {
-      const botMock = { sendMessage: jest.fn().mockResolvedValue(undefined), sendMediaDocument: jest.fn() };
+      const botMock = {
+        sendMessage: jest.fn().mockResolvedValue(undefined),
+        sendMediaDocument: jest.fn(),
+      };
       const service = new CvOptimizationService(
         { getBaseCv: () => ({ name: 'Dev' }) } as any,
-        { getJobById: jest.fn().mockResolvedValue({ id: 7, title: 'Dev Node', company: 'ACME' }) } as any,
+        {
+          getJobById: jest
+            .fn()
+            .mockResolvedValue({ id: 7, title: 'Dev Node', company: 'ACME' }),
+        } as any,
         {} as any,
         {} as any,
         {} as any,
@@ -349,28 +361,52 @@ describe('CV Optimization Pipeline Services', () => {
         new JobPageMetadataService(),
       );
 
-      expect(await service.handleEvolutionWebhook({ text: 'olá' })).toEqual({ status: 'ignored' });
+      expect(await service.handleEvolutionWebhook({ text: 'olá' })).toEqual({
+        status: 'ignored',
+      });
       expect(
         await service.handleEvolutionWebhook({
           instance: 'bot',
-          data: { key: { fromMe: true, remoteJid: '5511999999999@s.whatsapp.net' }, message: { conversation: '/cv 7' } },
+          data: {
+            key: { fromMe: true, remoteJid: '5511999999999@s.whatsapp.net' },
+            message: { conversation: '/cv 7' },
+          },
         }),
       ).toEqual({ status: 'ignored', reason: 'fromMe' });
 
-      const spy = jest.spyOn(service, 'optimizeForStoredJobId').mockResolvedValue({
-        pdfBuffer: Buffer.from('pdf'),
-        fileName: 'cv.pdf',
-        evaluation: { isCredible: true, credibilityProbability: 1, atsScore: 90, summaryReason: 'OK' },
-        tailoredCv: {} as any,
-      });
+      const spy = jest
+        .spyOn(service, 'optimizeForStoredJobId')
+        .mockResolvedValue({
+          pdfBuffer: Buffer.from('pdf'),
+          fileName: 'cv.pdf',
+          evaluation: {
+            isCredible: true,
+            credibilityProbability: 1,
+            atsScore: 90,
+            summaryReason: 'OK',
+          },
+          tailoredCv: {} as any,
+        });
 
       const res = await service.handleEvolutionWebhook({
         instance: 'bot',
-        data: { key: { remoteJid: '5511999999999@s.whatsapp.net' }, message: { conversation: '/cv 7' } },
+        data: {
+          key: { remoteJid: '5511999999999@s.whatsapp.net' },
+          message: { conversation: '/cv 7' },
+        },
       });
 
-      expect(spy).toHaveBeenCalledWith(7, { sendWhatsapp: true, recipientNumber: '5511999999999', instanceName: 'bot' });
-      expect(botMock.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ instanceName: 'bot', number: '5511999999999' }));
+      expect(spy).toHaveBeenCalledWith(7, {
+        sendWhatsapp: true,
+        recipientNumber: '5511999999999',
+        instanceName: 'bot',
+      });
+      expect(botMock.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instanceName: 'bot',
+          number: '5511999999999',
+        }),
+      );
       expect(res).toMatchObject({ status: 'completed', fileName: 'cv.pdf' });
     });
 
@@ -378,22 +414,33 @@ describe('CV Optimization Pipeline Services', () => {
       const ptWithBuzzwords =
         'Vaga Backend Software Engineer Remote. Buscamos você para trabalhar com nossa equipe de tecnologia e requisitos de arquitetura.';
       expect(detectJobLanguage(ptWithBuzzwords)).toBe('pt');
-      expect(detectJobLanguage('We are looking for a Senior Backend Engineer to join our remote team.')).toBe('en');
+      expect(
+        detectJobLanguage(
+          'We are looking for a Senior Backend Engineer to join our remote team.',
+        ),
+      ).toBe('en');
 
       const mergedEn = templateService.mergeBaseWithPatch(
         sampleBaseCv,
         {
-          sectionTitles: { summary: 'Resumo Profissional', experience: '' } as any,
-          techLabels: { languages: 'Linguagens', databases: '   ' } as any,
+          sectionTitles: {
+            summary: 'Resumo Profissional',
+            experience: '',
+          },
+          techLabels: { languages: 'Linguagens', databases: '   ' },
         },
         'en',
       );
       expect(mergedEn.sectionTitles?.summary).toBe('Professional Summary');
-      expect(mergedEn.sectionTitles?.experience).toBe('Professional Experience');
+      expect(mergedEn.sectionTitles?.experience).toBe(
+        'Professional Experience',
+      );
       expect(mergedEn.techLabels?.languages).toBe('Languages');
       expect(mergedEn.techLabels?.databases).toBe('Databases');
 
-      expect(templateService.escapeTypst('See https://example.com // note')).toBe('See https:\\/\\/example.com \\/\\/ note');
+      expect(
+        templateService.escapeTypst('See https://example.com // note'),
+      ).toBe('See https:\\/\\/example.com \\/\\/ note');
     });
 
     it('falls back to secondary CV LLM providers on failure and throws friendly message when all fail', async () => {
@@ -420,7 +467,9 @@ describe('CV Optimization Pipeline Services', () => {
           model: 'llama-3.3-70b',
           baseUrl: 'https://api.groq.com',
         }),
-        chatCompletion: jest.fn().mockRejectedValue(new Error('HTTP 429 rate limit')),
+        chatCompletion: jest
+          .fn()
+          .mockRejectedValue(new Error('HTTP 429 rate limit')),
       };
       const geminiProv = {
         id: 'gemini',
@@ -452,7 +501,9 @@ describe('CV Optimization Pipeline Services', () => {
       expect(geminiProv.chatCompletion).toHaveBeenCalledTimes(1);
       expect(patch.summary).toBe('Tailored via fallback provider.');
 
-      geminiProv.chatCompletion.mockRejectedValueOnce(new Error('HTTP 429 quota exceeded'));
+      geminiProv.chatCompletion.mockRejectedValueOnce(
+        new Error('HTTP 429 quota exceeded'),
+      );
       await expect(
         llm.generateTailoredCvPatch(sampleBaseCv, {
           title: 'Backend Engineer',

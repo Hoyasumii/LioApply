@@ -1,6 +1,9 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as path from 'path';
-import { ILocationOption, IProviderConfig } from '../interfaces/isearch/isearch.interface';
+import {
+  ILocationOption,
+  IProviderConfig,
+} from '../interfaces/isearch/isearch.interface';
 import { AppJobConfig } from '../interfaces/job-config/job-config.interface';
 import { googleDork, resolveProviders } from '../packages/providers';
 import { GoogleDorkConfig } from '../interfaces/isearch/google-dork.interface';
@@ -20,13 +23,21 @@ export class JobConfigService implements OnModuleInit {
 
   loadConfig(configPath?: string): AppJobConfig {
     const candidates = [
-      ...(configPath ? [path.isAbsolute(configPath) ? configPath : path.resolve(process.cwd(), configPath)] : []),
+      ...(configPath
+        ? [
+            path.isAbsolute(configPath)
+              ? configPath
+              : path.resolve(process.cwd(), configPath),
+          ]
+        : []),
       path.resolve(process.cwd(), 'jobs.config.yaml'),
       path.resolve(process.cwd(), 'jobs.config.yml'),
       '/usr/src/app/jobs.config.yaml',
     ];
     const res = loadYamlFromFile<Record<string, string>>(candidates, (p, err) =>
-      this.logger.error(`Erro ao ler/parsear arquivo de configuração em ${p}: ${err.message}`),
+      this.logger.error(
+        `Erro ao ler/parsear arquivo de configuração em ${p}: ${err.message}`,
+      ),
     );
     if (!res) {
       throw new Error(
@@ -34,7 +45,9 @@ export class JobConfigService implements OnModuleInit {
       );
     }
 
-    this.logger.log(`📄 Configuração carregada com sucesso do arquivo: ${res.source}`);
+    this.logger.log(
+      `📄 Configuração carregada com sucesso do arquivo: ${res.source}`,
+    );
     const config = this.normalizeConfig(res.data);
     this.validateConfig(config, res.source);
     return (this.config = config);
@@ -45,22 +58,31 @@ export class JobConfigService implements OnModuleInit {
   getConfig = (): AppJobConfig => this.config;
 
   getProviders(): IProviderConfig[] {
-    const env = process.env.SEARCH_PROVIDERS ? csv(process.env.SEARCH_PROVIDERS) : undefined;
+    const env = process.env.SEARCH_PROVIDERS
+      ? csv(process.env.SEARCH_PROVIDERS)
+      : undefined;
     const resolved = resolveProviders(env || this.config?.search?.providers);
     const dorkConfig = this.config?.search?.googleDork;
     if (!dorkConfig) return resolved;
 
     return resolved.map((provider) =>
       provider.name === 'google-dork'
-        ? googleDork(dorkConfig, dorkConfig.queries?.length ? { customQueries: dorkConfig.queries } : undefined)
+        ? googleDork(
+            dorkConfig,
+            dorkConfig.queries?.length
+              ? { customQueries: dorkConfig.queries }
+              : undefined,
+          )
         : provider,
     );
   }
 
-  getGoogleDorkConfig = (): GoogleDorkConfig | undefined => this.config?.search?.googleDork;
+  getGoogleDorkConfig = (): GoogleDorkConfig | undefined =>
+    this.config?.search?.googleDork;
 
   getRetentionDays(): number {
-    const raw = process.env.JOB_RETENTION_DAYS ?? this.config?.search?.retentionDays;
+    const raw =
+      process.env.JOB_RETENTION_DAYS ?? this.config?.search?.retentionDays;
     if (raw === undefined || raw === null || raw === '') return 90;
     const days = Number(raw);
     return Number.isFinite(days) && days >= 0 ? Math.floor(days) : 90;
@@ -83,7 +105,9 @@ export class JobConfigService implements OnModuleInit {
       ? csv(process.env.CLASSIFIER_FALLBACK_PROVIDERS)
       : undefined;
     const yamlFallbacks = Array.isArray(c?.fallbackProviders)
-      ? c.fallbackProviders.map((p) => String(p).trim().toLowerCase()).filter(Boolean)
+      ? c.fallbackProviders
+          .map((p) => String(p).trim().toLowerCase())
+          .filter(Boolean)
       : undefined;
     return {
       provider: c?.provider || 'auto',
@@ -95,10 +119,14 @@ export class JobConfigService implements OnModuleInit {
 
   private validateConfig(config: AppJobConfig, source: string) {
     if (!config.search?.queries?.length) {
-      throw new Error(`Configuração inválida em ${source}: 'search.queries' deve conter pelo menos uma query de busca.`);
+      throw new Error(
+        `Configuração inválida em ${source}: 'search.queries' deve conter pelo menos uma query de busca.`,
+      );
     }
     if (!config.search?.locations?.length) {
-      throw new Error(`Configuração inválida em ${source}: 'search.locations' deve conter pelo menos uma localização/provedor.`);
+      throw new Error(
+        `Configuração inválida em ${source}: 'search.locations' deve conter pelo menos uma localização/provedor.`,
+      );
     }
   }
 
@@ -127,18 +155,26 @@ export class JobConfigService implements OnModuleInit {
 
     return {
       search: {
-        queries: arr<string>(search.queries).map((q) => String(q).trim()).filter(Boolean),
+        queries: arr<string>(search.queries)
+          .map((q) => String(q).trim())
+          .filter(Boolean),
         locations: arr<ILocationOption>(search.locations),
         providers: Array.isArray(search.providers)
-          ? search.providers.map((x: string) => String(x).trim()).filter(Boolean)
+          ? search.providers
+              .map((x: string) => String(x).trim())
+              .filter(Boolean)
           : undefined,
         googleDork: normalizedDork,
         retentionDays:
-          search.retentionDays !== undefined ? Number(search.retentionDays) : undefined,
+          search.retentionDays !== undefined
+            ? Number(search.retentionDays)
+            : undefined,
       },
       profile: asObj<AppJobConfig['profile']>(raw?.profile),
       classifier: asObj<AppJobConfig['classifier']>(raw?.classifier),
-      cvOptimization: asObj<AppJobConfig['cvOptimization']>(raw?.cvOptimization),
+      cvOptimization: asObj<AppJobConfig['cvOptimization']>(
+        raw?.cvOptimization,
+      ),
       providers: asObj<AppJobConfig['providers']>(raw?.providers),
     };
   }

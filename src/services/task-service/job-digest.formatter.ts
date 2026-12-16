@@ -31,13 +31,20 @@ export class JobDigestFormatter {
         .filter(Boolean)
         .join('\n');
 
-      if (chunks.length > 0 && currentLength + entry.length + 2 > MAX_DIGEST_CHARS) break;
+      if (
+        chunks.length > 0 &&
+        currentLength + entry.length + 2 > MAX_DIGEST_CHARS
+      )
+        break;
       chunks.push(entry);
       currentLength += entry.length + 2;
     }
 
     const omittedCount = sortedJobs.length - chunks.length;
-    const omittedNote = omittedCount > 0 ? `\n\n_... e mais ${omittedCount} vagas omitidas para respeitar o limite do WhatsApp._` : '';
+    const omittedNote =
+      omittedCount > 0
+        ? `\n\n_... e mais ${omittedCount} vagas omitidas para respeitar o limite do WhatsApp._`
+        : '';
 
     return digestTitle + chunks.join('\n\n') + omittedNote;
   }

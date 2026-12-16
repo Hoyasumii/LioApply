@@ -27,7 +27,10 @@ function extractBearerToken(authHeader?: string): string {
 }
 
 function extractRequestToken(req: Record<string, any>): string {
-  const headers = (req?.headers || {}) as Record<string, string | string[] | undefined>;
+  const headers = (req?.headers || {}) as Record<
+    string,
+    string | string[] | undefined
+  >;
   const headerVal = (name: string): string => {
     const v = headers[name] ?? headers[name.toLowerCase()];
     return Array.isArray(v) ? v[0] || '' : v || '';
@@ -74,15 +77,23 @@ export class ApiKeyAuthGuard implements CanActivate {
 @Injectable()
 export class WebhookSecretGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const webhookSecret = (process.env.WEBHOOK_SECRET || process.env.EVOLUTION_WEBHOOK_SECRET || '').trim();
+    const webhookSecret = (
+      process.env.WEBHOOK_SECRET ||
+      process.env.EVOLUTION_WEBHOOK_SECRET ||
+      ''
+    ).trim();
     if (!webhookSecret) return true;
 
     const req = context.switchToHttp().getRequest<Record<string, any>>();
     const apiKey = (process.env.HTTP_API_KEY || getEvolutionApiKey()).trim();
     const provided = extractRequestToken(req);
 
-    const matchesWebhook = Boolean(provided && safeCompare(provided, webhookSecret));
-    const matchesApiKey = Boolean(provided && apiKey && safeCompare(provided, apiKey));
+    const matchesWebhook = Boolean(
+      provided && safeCompare(provided, webhookSecret),
+    );
+    const matchesApiKey = Boolean(
+      provided && apiKey && safeCompare(provided, apiKey),
+    );
     if (!matchesWebhook && !matchesApiKey) {
       throw new UnauthorizedException('Webhook secret inválido ou ausente.');
     }
@@ -98,7 +109,9 @@ export class HttpValidationPipe implements PipeTransform {
   transform(value: unknown, metadata: ArgumentMetadata): unknown {
     if (metadata.type === 'body') {
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        throw new BadRequestException('O corpo da requisição (JSON body) deve ser um objeto válido.');
+        throw new BadRequestException(
+          'O corpo da requisição (JSON body) deve ser um objeto válido.',
+        );
       }
       const metatype = metadata.metatype as ValidatableDtoClass | undefined;
       if (metatype && typeof metatype.validate === 'function') {
@@ -106,7 +119,11 @@ export class HttpValidationPipe implements PipeTransform {
       }
     }
     if (metadata.type === 'param' && metadata.data === 'instanceName') {
-      if (typeof value !== 'string' || !value.trim() || !/^[a-zA-Z0-9_-]{1,64}$/.test(value.trim())) {
+      if (
+        typeof value !== 'string' ||
+        !value.trim() ||
+        !/^[a-zA-Z0-9_-]{1,64}$/.test(value.trim())
+      ) {
         throw new BadRequestException('Parâmetro instanceName inválido.');
       }
       return value.trim();

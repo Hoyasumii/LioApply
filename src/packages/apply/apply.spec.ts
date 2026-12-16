@@ -29,7 +29,8 @@ const SAMPLE_CV: BaseCvData = {
     github: 'github.com/jose-dev',
     website: 'jose.dev',
   },
-  summary: 'Engenheiro Full Stack com experiência em TypeScript, NestJS e React.',
+  summary:
+    'Engenheiro Full Stack com experiência em TypeScript, NestJS e React.',
   experience: [
     {
       title: 'Full Stack Developer',
@@ -40,7 +41,13 @@ const SAMPLE_CV: BaseCvData = {
     },
   ],
   projects: [],
-  education: [{ institution: 'UFPR', degree: 'Ciência da Computação', dates: '2021 – 2025' }],
+  education: [
+    {
+      institution: 'UFPR',
+      degree: 'Ciência da Computação',
+      dates: '2021 – 2025',
+    },
+  ],
   languages: [{ language: 'Inglês', level: 'Avançado' }],
   technologies: { languages: 'TypeScript, Python' },
 };
@@ -97,51 +104,106 @@ describe('@lioapply/apply — Generic Browser Form Engine, Dry-Run & Connectors 
   });
 
   it('blocks SSRF / private / non-HTTP URLs in assertSafeExternalUrl', () => {
-    expect(() => assertSafeExternalUrl('file:///etc/passwd')).toThrow(/Protocolo não permitido/);
-    expect(() => assertSafeExternalUrl('http://127.0.0.1:3000/health')).toThrow(/anti-SSRF/);
-    expect(() => assertSafeExternalUrl('http://169.254.169.254/latest/meta-data')).toThrow(/anti-SSRF/);
-    expect(() => assertSafeExternalUrl('http://postgres:5432')).toThrow(/anti-SSRF/);
-    expect(assertSafeExternalUrl('https://boards.greenhouse.io/stripe/jobs/1').hostname).toBe('boards.greenhouse.io');
+    expect(() => assertSafeExternalUrl('file:///etc/passwd')).toThrow(
+      /Protocolo não permitido/,
+    );
+    expect(() => assertSafeExternalUrl('http://127.0.0.1:3000/health')).toThrow(
+      /anti-SSRF/,
+    );
+    expect(() =>
+      assertSafeExternalUrl('http://169.254.169.254/latest/meta-data'),
+    ).toThrow(/anti-SSRF/);
+    expect(() => assertSafeExternalUrl('http://postgres:5432')).toThrow(
+      /anti-SSRF/,
+    );
+    expect(
+      assertSafeExternalUrl('https://boards.greenhouse.io/stripe/jobs/1')
+        .hostname,
+    ).toBe('boards.greenhouse.io');
   });
 
   it('detects CAPTCHAs and login walls safely without attempting bypass', () => {
-    const captchaHtml = '<html><body><div class="cf-turnstile" data-sitekey="abc"></div></body></html>';
-    expect(detectBlockingGateFromHtml(captchaHtml, 'https://jobs.lever.co/acme/1')?.type).toBe('captcha');
+    const captchaHtml =
+      '<html><body><div class="cf-turnstile" data-sitekey="abc"></div></body></html>';
+    expect(
+      detectBlockingGateFromHtml(captchaHtml, 'https://jobs.lever.co/acme/1')
+        ?.type,
+    ).toBe('captcha');
 
-    const loginHtml = '<html><body><form><input name="user"/><input type="password" name="pw"/></form></body></html>';
-    expect(detectBlockingGateFromHtml(loginHtml, 'https://www.linkedin.com/uas/login')?.type).toBe('login_required');
+    const loginHtml =
+      '<html><body><form><input name="user"/><input type="password" name="pw"/></form></body></html>';
+    expect(
+      detectBlockingGateFromHtml(
+        loginHtml,
+        'https://www.linkedin.com/uas/login',
+      )?.type,
+    ).toBe('login_required');
   });
 
   it('extracts ATS form fields and maps BaseCvData accurately', () => {
-    const snap = extractFormSnapshotFromHtml(GREENHOUSE_FORM_HTML, 'https://boards.greenhouse.io/stripe/jobs/99');
+    const snap = extractFormSnapshotFromHtml(
+      GREENHOUSE_FORM_HTML,
+      'https://boards.greenhouse.io/stripe/jobs/99',
+    );
     expect(snap.blockingGate).toBeUndefined();
     expect(snap.fields).toHaveLength(7);
     expect(snap.submitButtonSelector).toBe('[id="submit_app"]');
 
-    const mapped = mapCvToFormFields(snap.fields, SAMPLE_CV, { cvFileName: 'Jose_Stripe.pdf' });
+    const mapped = mapCvToFormFields(snap.fields, SAMPLE_CV, {
+      cvFileName: 'Jose_Stripe.pdf',
+    });
     expect(mapped.missingRequiredFields).toEqual([]);
     expect(mapped.proposedActions).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ selector: '#first_name', value: 'José', kind: 'text' }),
-        expect.objectContaining({ selector: '#last_name', value: 'Henrique', kind: 'text' }),
-        expect.objectContaining({ selector: '#email', value: 'jose@example.com', kind: 'text' }),
-        expect.objectContaining({ selector: '#resume', value: 'Jose_Stripe.pdf', kind: 'file' }),
-        expect.objectContaining({ selector: '#linkedin_profile', value: 'https://linkedin.com/in/jose-dev' }),
+        expect.objectContaining({
+          selector: '#first_name',
+          value: 'José',
+          kind: 'text',
+        }),
+        expect.objectContaining({
+          selector: '#last_name',
+          value: 'Henrique',
+          kind: 'text',
+        }),
+        expect.objectContaining({
+          selector: '#email',
+          value: 'jose@example.com',
+          kind: 'text',
+        }),
+        expect.objectContaining({
+          selector: '#resume',
+          value: 'Jose_Stripe.pdf',
+          kind: 'file',
+        }),
+        expect.objectContaining({
+          selector: '#linkedin_profile',
+          value: 'https://linkedin.com/in/jose-dev',
+        }),
       ]),
     );
   });
 
   it('executes dry-run without submitting, then submits on confirmAndSubmit and updates tracking (#16)', async () => {
-    const cvConfig = { getBaseCv: () => SAMPLE_CV } as unknown as CvConfigService;
+    const cvConfig = {
+      getBaseCv: () => SAMPLE_CV,
+    } as unknown as CvConfigService;
     const repo = new ApplicationRepository(path.join(tmpDir, 'apps.json'));
     const tracking = new ApplicationTrackingService(repo);
-    const service = new AutoApplyService(cvConfig, undefined, undefined, tracking);
+    const service = new AutoApplyService(
+      cvConfig,
+      undefined,
+      undefined,
+      tracking,
+    );
 
     const filled: Record<string, string> = {};
     let uploadedFile = '';
     let submitClicked = false;
 
-    const makeMockPage = (html: string, url = 'https://boards.greenhouse.io/stripe/jobs/99'): Page =>
+    const makeMockPage = (
+      html: string,
+      url = 'https://boards.greenhouse.io/stripe/jobs/99',
+    ): Page =>
       ({
         goto: jest.fn().mockResolvedValue(undefined),
         url: () => url,
@@ -177,8 +239,10 @@ describe('@lioapply/apply — Generic Browser Form Engine, Dry-Run & Connectors 
     expect(savedApps.applications[0].status).toBe('saved');
 
     // 2. Explicit confirmation: fills fields, attaches resume, clicks submit, updates status -> 'applied'
-    const subRes = await service.confirmAndSubmit('ap-1', undefined, async (fn) =>
-      fn(makeMockPage(GREENHOUSE_FORM_HTML)),
+    const subRes = await service.confirmAndSubmit(
+      'ap-1',
+      undefined,
+      async (fn) => fn(makeMockPage(GREENHOUSE_FORM_HTML)),
     );
     expect(subRes.status).toBe('submitted');
     expect(submitClicked).toBe(true);
@@ -192,13 +256,16 @@ describe('@lioapply/apply — Generic Browser Form Engine, Dry-Run & Connectors 
   });
 
   it('aborts cleanly on CAPTCHA during dry-run and blocks submission if required fields are missing', async () => {
-    const cvConfig = { getBaseCv: () => SAMPLE_CV } as unknown as CvConfigService;
+    const cvConfig = {
+      getBaseCv: () => SAMPLE_CV,
+    } as unknown as CvConfigService;
     const service = new AutoApplyService(cvConfig);
 
     const captchaPage = {
       goto: jest.fn(),
       url: () => 'https://jobs.lever.co/acme/1',
-      content: async () => '<html><body><div class="g-recaptcha"></div></body></html>',
+      content: async () =>
+        '<html><body><div class="g-recaptcha"></div></body></html>',
     } as unknown as Page;
 
     const blocked = await service.prepareDryRun(
@@ -228,13 +295,20 @@ describe('@lioapply/apply — Generic Browser Form Engine, Dry-Run & Connectors 
     expect(dryMissing.plan.missingRequiredFields).toEqual(['CPF Obrigatório']);
 
     await expect(
-      service.confirmAndSubmit(dryMissing.plan.planId, undefined, async (fn) => fn(missingPage)),
+      service.confirmAndSubmit(dryMissing.plan.planId, undefined, async (fn) =>
+        fn(missingPage),
+      ),
     ).rejects.toThrow(BadRequestException);
   });
 
   it('parses /apply WhatsApp commands', () => {
-    expect(parseWhatsappBotCommand('/apply #42')).toEqual({ type: 'apply_dry_run', jobId: 42 });
-    expect(parseWhatsappBotCommand('/apply https://jobs.ashbyhq.com/acme/1')).toEqual({
+    expect(parseWhatsappBotCommand('/apply #42')).toEqual({
+      type: 'apply_dry_run',
+      jobId: 42,
+    });
+    expect(
+      parseWhatsappBotCommand('/apply https://jobs.ashbyhq.com/acme/1'),
+    ).toEqual({
       type: 'apply_dry_run',
       url: 'https://jobs.ashbyhq.com/acme/1',
     });

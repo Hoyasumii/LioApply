@@ -1,4 +1,10 @@
-export type GoogleDorkBackend = 'auto' | 'ddg' | 'serpapi' | 'searxng' | 'brave' | 'google-cse';
+export type GoogleDorkBackend =
+  | 'auto'
+  | 'ddg'
+  | 'serpapi'
+  | 'searxng'
+  | 'brave'
+  | 'google-cse';
 
 export type ResolvedGoogleDorkBackend = Exclude<GoogleDorkBackend, 'auto'>;
 

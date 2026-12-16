@@ -1,9 +1,17 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { sentJobs } from '../database/schema';
-import { type StoredJobRecord, type JobToPersist } from '../interfaces/job-history/job-history.interface';
+import {
+  type StoredJobRecord,
+  type JobToPersist,
+} from '../interfaces/job-history/job-history.interface';
 
 const SUMMARY_FIELDS = {
   id: sentJobs.id,
@@ -36,17 +44,23 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     this.pool = new Pool({
-      connectionString: process.env.DATABASE_URL || process.env.DATABASE_CONNECTION_URI,
+      connectionString:
+        process.env.DATABASE_URL || process.env.DATABASE_CONNECTION_URI,
       connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000,
     });
     this.pool.on('error', (err) => {
-      this.logger.error('Erro inesperado em cliente ocioso do pool PostgreSQL:', err);
+      this.logger.error(
+        'Erro inesperado em cliente ocioso do pool PostgreSQL:',
+        err,
+      );
     });
     this.db = drizzle(this.pool, { schema: { sentJobs } });
     try {
       await this.pool.query(SCHEMA_DDL);
-      this.logger.log('✅ Drizzle ORM conectado e tabela sent_jobs verificada.');
+      this.logger.log(
+        '✅ Drizzle ORM conectado e tabela sent_jobs verificada.',
+      );
     } catch (error) {
       this.logger.error('Erro ao conectar ou criar tabela sent_jobs:', error);
       throw error;
@@ -80,7 +94,9 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
 
   private ensureDb() {
     if (!this.db) {
-      throw new Error('JobHistoryRepository não inicializado (onModuleInit não executado).');
+      throw new Error(
+        'JobHistoryRepository não inicializado (onModuleInit não executado).',
+      );
     }
     return this.db;
   }
@@ -105,10 +121,18 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
   async getJobById(id: number): Promise<StoredJobRecord | null> {
     if (!id || Number.isNaN(id)) return null;
     const db = this.ensureDb();
-    return this.safeQuery(`Erro ao buscar vaga por ID (${id}):`, null, async () => {
-      const [row] = await db.select(FULL_FIELDS).from(sentJobs).where(eq(sentJobs.id, id)).limit(1);
-      return row ? this.toStoredRecord(row, true) : null;
-    });
+    return this.safeQuery(
+      `Erro ao buscar vaga por ID (${id}):`,
+      null,
+      async () => {
+        const [row] = await db
+          .select(FULL_FIELDS)
+          .from(sentJobs)
+          .where(eq(sentJobs.id, id))
+          .limit(1);
+        return row ? this.toStoredRecord(row, true) : null;
+      },
+    );
   }
 
   async save(jobs: JobToPersist[]): Promise<StoredJobRecord[]> {
@@ -141,7 +165,9 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
         })
         .returning(FULL_FIELDS);
 
-      this.logger.log(`💾 ${inserted.length} vagas persistidas no banco com Drizzle.`);
+      this.logger.log(
+        `💾 ${inserted.length} vagas persistidas no banco com Drizzle.`,
+      );
       return inserted.map((row) => this.toStoredRecord(row, true));
     } catch (error) {
       this.logger.error('Erro ao persistir vagas no banco com Drizzle:', error);
@@ -160,7 +186,8 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
    * linked to a non-skipped tracked application in `job_applications` (#16 / #33).
    */
   async pruneExpiredJobs(retentionDays: number): Promise<number> {
-    if (!Number.isFinite(retentionDays) || retentionDays <= 0 || !this.pool) return 0;
+    if (!Number.isFinite(retentionDays) || retentionDays <= 0 || !this.pool)
+      return 0;
     const days = Math.floor(retentionDays);
 
     try {
@@ -182,16 +209,24 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
       const res = await this.pool.query(queryText, [days]);
       const removed = res.rowCount || 0;
       if (removed > 0) {
-        this.logger.log(`🧹 Retenção sent_jobs (>${days}d): ${removed} vaga(s) antiga(s) removida(s).`);
+        this.logger.log(
+          `🧹 Retenção sent_jobs (>${days}d): ${removed} vaga(s) antiga(s) removida(s).`,
+        );
       }
       return removed;
     } catch (error) {
-      this.logger.warn(`⚠️ Falha ao executar retenção de sent_jobs: ${error instanceof Error ? error.message : error}`);
+      this.logger.warn(
+        `⚠️ Falha ao executar retenção de sent_jobs: ${error instanceof Error ? error.message : error}`,
+      );
       return 0;
     }
   }
 
-  private async safeQuery<T>(errorMsg: string, fallback: T, query: () => Promise<T>): Promise<T> {
+  private async safeQuery<T>(
+    errorMsg: string,
+    fallback: T,
+    query: () => Promise<T>,
+  ): Promise<T> {
     try {
       return await query();
     } catch (error) {
@@ -201,7 +236,14 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
   }
 
   private toStoredRecord(
-    row: { id: number; url: string; title: string | null; company: string | null; sent_at: Date | null; description?: string | null },
+    row: {
+      id: number;
+      url: string;
+      title: string | null;
+      company: string | null;
+      sent_at: Date | null;
+      description?: string | null;
+    },
     includeDescription = false,
   ): StoredJobRecord {
     return {

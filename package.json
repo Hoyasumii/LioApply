@@ -1,15 +1,48 @@
 {
   "name": "lioapply",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "LioApply — Open-source AI job scraping, System-One semantic filtering, and on-demand ATS resume tailoring via Typst & WhatsApp",
   "author": "",
-  "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LioApply/LioApply.git"
+  },
+  "homepage": "https://github.com/LioApply/LioApply#readme",
+  "bugs": {
+    "url": "https://github.com/LioApply/LioApply/issues"
+  },
+  "keywords": [
+    "job-scraper",
+    "ats",
+    "resume",
+    "cv",
+    "typst",
+    "playwright",
+    "mcp",
+    "whatsapp",
+    "nestjs",
+    "ai"
+  ],
   "bin": {
     "lioapply": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "scripts/postinstall.js",
+    "jobs.config.example.yaml",
+    "cv.base.example.yaml",
+    "docker-compose.yml",
+    "LICENSE",
+    "README.md"
+  ],
   "scripts": {
     "build": "nest build && node -e \"require('fs').chmodSync('dist/cli.js', 0o755)\"",
+    "prepublishOnly": "pnpm run build",
+    "postinstall": "node scripts/postinstall.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

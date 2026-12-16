@@ -1,8 +1,15 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { CliParseOptions, ParsedCliCommand } from '../interfaces/cli/cli.interface';
+import {
+  CliParseOptions,
+  ParsedCliCommand,
+} from '../interfaces/cli/cli.interface';
 
-const extractFlagTarget = (args: string[], flagIndex: number, excludeFlags: string[] = []): string => {
+const extractFlagTarget = (
+  args: string[],
+  flagIndex: number,
+  excludeFlags: string[] = [],
+): string => {
   const flag = args[flagIndex];
   if (flag.includes('=')) return flag.split('=').slice(1).join('=').trim();
   return args
@@ -13,13 +20,22 @@ const extractFlagTarget = (args: string[], flagIndex: number, excludeFlags: stri
 };
 
 /** Parses CLI subcommands and legacy `--flag` aliases into a typed command object. */
-export function parseCliArgs(argv: string[], options?: CliParseOptions): ParsedCliCommand {
+export function parseCliArgs(
+  argv: string[],
+  options?: CliParseOptions,
+): ParsedCliCommand {
   const args = argv.map((a) => a.trim()).filter(Boolean);
   if (args.length === 0) return { command: options?.defaultCommand ?? 'help' };
 
   const [first, ...rest] = args;
 
-  if (first === '-h' || first === '--help' || first === 'help' || args.includes('--help') || args.includes('-h')) {
+  if (
+    first === '-h' ||
+    first === '--help' ||
+    first === 'help' ||
+    args.includes('--help') ||
+    args.includes('-h')
+  ) {
     return { command: 'help' };
   }
   if (first === '-v' || first === '--version' || first === 'version') {
@@ -34,24 +50,38 @@ export function parseCliArgs(argv: string[], options?: CliParseOptions): ParsedC
   if (first === 'search') {
     return { command: 'search' };
   }
+  if (first === 'interactive' || first === 'shell') {
+    return { command: 'interactive' };
+  }
 
   if (first === 'cv') {
     return { command: 'cv', target: rest.join(' ').trim() };
   }
-  const cvFlagIdx = args.findIndex((a) => a === '--cv' || a.startsWith('--cv='));
+  const cvFlagIdx = args.findIndex(
+    (a) => a === '--cv' || a.startsWith('--cv='),
+  );
   if (cvFlagIdx !== -1) {
     return { command: 'cv', target: extractFlagTarget(args, cvFlagIdx) };
   }
 
   if (first === 'apply') {
     const confirm = rest.includes('--confirm');
-    const target = rest.filter((a) => a !== '--confirm').join(' ').trim();
+    const target = rest
+      .filter((a) => a !== '--confirm')
+      .join(' ')
+      .trim();
     return { command: 'apply', target, confirm };
   }
-  const applyFlagIdx = args.findIndex((a) => a === '--apply' || a.startsWith('--apply='));
+  const applyFlagIdx = args.findIndex(
+    (a) => a === '--apply' || a.startsWith('--apply='),
+  );
   if (applyFlagIdx !== -1) {
     const confirm = args.includes('--confirm');
-    return { command: 'apply', target: extractFlagTarget(args, applyFlagIdx, ['--confirm']), confirm };
+    return {
+      command: 'apply',
+      target: extractFlagTarget(args, applyFlagIdx, ['--confirm']),
+      confirm,
+    };
   }
 
   return { command: 'unknown', unknownArg: first };
@@ -63,7 +93,10 @@ export function readPackageVersion(): string {
     const candidate = path.resolve(__dirname, rel);
     if (!fs.existsSync(candidate)) continue;
     try {
-      const pkg = JSON.parse(fs.readFileSync(candidate, 'utf-8')) as { name?: string; version?: string };
+      const pkg = JSON.parse(fs.readFileSync(candidate, 'utf-8')) as {
+        name?: string;
+        version?: string;
+      };
       if (pkg.name === 'lioapply' && pkg.version) return pkg.version;
     } catch {
       // ignore malformed package.json
@@ -77,6 +110,7 @@ export function formatHelpText(version: string): string {
     `LioApply v${version} — AI Job Scraping, ATS CV Tailoring & AutoApply CLI`,
     '',
     'Uso:',
+    '  lioapply                      Inicia o modo interativo de onboarding e comandos (/provider, /cv, /whatsapp_instance)',
     '  lioapply <comando> [opções]',
     '',
     'Comandos:',
@@ -93,7 +127,10 @@ export function formatHelpText(version: string): string {
 }
 
 /** Shared lightweight entrypoint: resolves help/version/errors synchronously and lazy-loads NestJS only for runtime commands. */
-export async function runCliEntry(argv: string[], defaultCommand: 'help' | 'search'): Promise<void> {
+export async function runCliEntry(
+  argv: string[],
+  defaultCommand: 'help' | 'search' | 'interactive',
+): Promise<void> {
   const parsed = parseCliArgs(argv, { defaultCommand });
 
   if (parsed.command === 'help') {
@@ -109,6 +146,11 @@ export async function runCliEntry(argv: string[], defaultCommand: 'help' | 'sear
       `Comando desconhecido: "${parsed.unknownArg}". Execute "lioapply --help" para ver os comandos.\n`,
     );
     process.exitCode = 1;
+    return;
+  }
+  if (parsed.command === 'interactive') {
+    const { runInteractiveCli } = await import('./interactive.js');
+    await runInteractiveCli();
     return;
   }
 

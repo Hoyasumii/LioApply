@@ -1,5 +1,8 @@
 import { DynamicModule, Module } from '@nestjs/common';
-import { ApplyEngineOptions, ApplyTargetInput } from '../../interfaces/apply/apply.interface';
+import {
+  ApplyEngineOptions,
+  ApplyTargetInput,
+} from '../../interfaces/apply/apply.interface';
 import { AutoApplyService } from '../../services/apply/apply.service';
 import { CvConfigService } from '../../services/cv/cv-config.service';
 

@@ -1,11 +1,24 @@
-import { Body, Controller, Get, Optional, Param, Post, UseGuards, UsePipes } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Optional,
+  Param,
+  Post,
+  UseGuards,
+  UsePipes,
+} from '@nestjs/common';
 import { AppService } from './app.service';
 import { CreateInstanceDto } from './interfaces/ICreateInstanceDTO/icreateinstancedto.interface';
 import { SendMessageDTO } from './interfaces/SendMessageDTO';
 import { CvOptimizationService } from './services/cv/cv-optimization.service';
 import { WhatsappCommandService } from './services/whatsapp-service/whatsapp-command.service';
 import { WhatsappService } from './services/whatsapp-service/whatsapp-service.service';
-import { ApiKeyAuthGuard, HttpValidationPipe, WebhookSecretGuard } from './utils/http-security';
+import {
+  ApiKeyAuthGuard,
+  HttpValidationPipe,
+  WebhookSecretGuard,
+} from './utils/http-security';
 
 @Controller()
 @UsePipes(new HttpValidationPipe())
@@ -14,7 +27,8 @@ export class AppController {
     private readonly appService: AppService,
     private readonly whatsappService: WhatsappService,
     @Optional() private readonly cvOptimizationService?: CvOptimizationService,
-    @Optional() private readonly whatsappCommandService?: WhatsappCommandService,
+    @Optional()
+    private readonly whatsappCommandService?: WhatsappCommandService,
   ) {}
 
   @Get()
@@ -41,7 +55,10 @@ export class AppController {
 
   @Post('message/sendText/:instanceName')
   @UseGuards(ApiKeyAuthGuard)
-  sendMessage(@Param('instanceName') instanceName: string, @Body() data: SendMessageDTO) {
+  sendMessage(
+    @Param('instanceName') instanceName: string,
+    @Body() data: SendMessageDTO,
+  ) {
     return this.whatsappService.sendMessage({
       ...data,
       instanceName: data.instanceName || instanceName,

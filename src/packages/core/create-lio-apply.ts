@@ -23,7 +23,8 @@ import { DEFAULT_JOB_TITLE } from '../../utils/defaults';
 
 /** Functional SDK (`@lioapply/core`): Composable LioApply automation instance. */
 export function createLioApply(options?: LioApplyOptions) {
-  const configPath = typeof options?.profile === 'string' ? options.profile : undefined;
+  const configPath =
+    typeof options?.profile === 'string' ? options.profile : undefined;
   const configService = new JobConfigService();
   try {
     configService.loadConfig(configPath);
@@ -31,15 +32,25 @@ export function createLioApply(options?: LioApplyOptions) {
     // Allows programmatic execution without jobs.config.yaml on disk
   }
 
-  const profileOverride = options?.profile && typeof options.profile === 'object' ? options.profile : undefined;
+  const profileOverride =
+    options?.profile && typeof options.profile === 'object'
+      ? options.profile
+      : undefined;
   const classifierOverride = options?.classifier
     ? {
-        ...(options.classifier.provider && options.classifier.provider !== 'auto'
+        ...(options.classifier.provider &&
+        options.classifier.provider !== 'auto'
           ? { provider: options.classifier.provider }
           : {}),
-        ...(options.classifier.apiKey ? { apiKey: options.classifier.apiKey } : {}),
-        ...(options.classifier.model ? { model: options.classifier.model } : {}),
-        ...(options.classifier.baseUrl ? { baseUrl: options.classifier.baseUrl } : {}),
+        ...(options.classifier.apiKey
+          ? { apiKey: options.classifier.apiKey }
+          : {}),
+        ...(options.classifier.model
+          ? { model: options.classifier.model }
+          : {}),
+        ...(options.classifier.baseUrl
+          ? { baseUrl: options.classifier.baseUrl }
+          : {}),
       }
     : undefined;
 
@@ -51,7 +62,10 @@ export function createLioApply(options?: LioApplyOptions) {
   const deps: PipelineDeps = {
     configService,
     deduplicationService: new JobDeduplicationService(),
-    classifierService: createClassifierService(configService, classifierOverride),
+    classifierService: createClassifierService(
+      configService,
+      classifierOverride,
+    ),
     digestFormatter: new JobDigestFormatter(),
     playwrightService: new PlaywrightService(),
     defaultProviders,
@@ -63,21 +77,32 @@ export function createLioApply(options?: LioApplyOptions) {
     cv: options?.cv,
     getProviders: () => deps.defaultProviders,
     getUserProfile: () => resolveUserProfile(configService, profileOverride),
-    scrapeJobs: (params?: ScrapeJobsParams) => runScrapeAndDeduplicate(deps, params),
-    classifyJobs: (candidates: NormalizedCandidateJob[], override?: Partial<UserProfileCriteria>) =>
-      runClassifyCandidates(deps, candidates, override),
-    searchAndClassify: (params?: ScrapeJobsParams) => runSearchAndClassify(deps, params),
+    scrapeJobs: (params?: ScrapeJobsParams) =>
+      runScrapeAndDeduplicate(deps, params),
+    classifyJobs: (
+      candidates: NormalizedCandidateJob[],
+      override?: Partial<UserProfileCriteria>,
+    ) => runClassifyCandidates(deps, candidates, override),
+    searchAndClassify: (params?: ScrapeJobsParams) =>
+      runSearchAndClassify(deps, params),
     buildSystemOneClassificationState: (
       candidates: NormalizedCandidateJob[],
       override?: Partial<UserProfileCriteria>,
-    ) => buildSystemOneRubricState(resolveUserProfile(configService, override || profileOverride), candidates),
+    ) =>
+      buildSystemOneRubricState(
+        resolveUserProfile(configService, override || profileOverride),
+        candidates,
+      ),
 
     async optimizeCv(job: CvOptimizationInput | ApprovedCandidateJobDto) {
       if (!options?.cv) {
-        throw new Error('Nenhum plugin de currículo configurado. Passe `cv: typstCvEngine(...)` no createLioApply().');
+        throw new Error(
+          'Nenhum plugin de currículo configurado. Passe `cv: typstCvEngine(...)` no createLioApply().',
+        );
       }
       const description =
-        ('description' in job && job.description) || ('previewText' in job ? job.previewText : '');
+        ('description' in job && job.description) ||
+        ('previewText' in job ? job.previewText : '');
       return options.cv.optimizeForJob({
         title: job.title || DEFAULT_JOB_TITLE,
         company: job.company,

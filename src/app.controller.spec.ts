@@ -13,7 +13,11 @@ import { TaskService } from './services/task-service/task-service.service';
 import { WhatsappService } from './services/whatsapp-service/whatsapp-service.service';
 import { CreateInstanceDto } from './interfaces/ICreateInstanceDTO/icreateinstancedto.interface';
 import { SendMessageDTO } from './interfaces/SendMessageDTO';
-import { ApiKeyAuthGuard, HttpValidationPipe, WebhookSecretGuard } from './utils/http-security';
+import {
+  ApiKeyAuthGuard,
+  HttpValidationPipe,
+  WebhookSecretGuard,
+} from './utils/http-security';
 
 describe('AppController', () => {
   let appController: AppController;
@@ -60,33 +64,56 @@ describe('AppController', () => {
 
   describe('health (#31)', () => {
     it('returns 200 payload with postgres up and lastRunMetrics when DB is reachable', async () => {
-      const mockRepo = { ping: jest.fn().mockResolvedValue({ ok: true, latencyMs: 4 }) };
+      const mockRepo = {
+        ping: jest.fn().mockResolvedValue({ ok: true, latencyMs: 4 }),
+      };
       const mockTask = { getLastRunMetrics: jest.fn().mockReturnValue(null) };
       const realAppService = new AppService(
         mockRepo as unknown as JobHistoryRepository,
         mockTask as unknown as TaskService,
       );
-      const controller = new AppController(realAppService, whatsappService, cvOptimizationService);
+      const controller = new AppController(
+        realAppService,
+        whatsappService,
+        cvOptimizationService,
+      );
 
       const health = await controller.getHealth();
       expect(health.status).toBe('ok');
-      expect(health.dependencies.postgres).toEqual({ status: 'up', latencyMs: 4 });
+      expect(health.dependencies.postgres).toEqual({
+        status: 'up',
+        latencyMs: 4,
+      });
       expect(health.lastRunMetrics).toBeNull();
       expect(typeof health.uptimeSeconds).toBe('number');
     });
 
     it('throws ServiceUnavailableException (HTTP 503) when PostgreSQL is down', async () => {
       const mockRepo = {
-        ping: jest.fn().mockResolvedValue({ ok: false, latencyMs: 12, error: 'connect ECONNREFUSED' }),
+        ping: jest.fn().mockResolvedValue({
+          ok: false,
+          latencyMs: 12,
+          error: 'connect ECONNREFUSED',
+        }),
       };
-      const realAppService = new AppService(mockRepo as unknown as JobHistoryRepository);
-      const controller = new AppController(realAppService, whatsappService, cvOptimizationService);
+      const realAppService = new AppService(
+        mockRepo as unknown as JobHistoryRepository,
+      );
+      const controller = new AppController(
+        realAppService,
+        whatsappService,
+        cvOptimizationService,
+      );
 
-      await expect(controller.getHealth()).rejects.toThrow(ServiceUnavailableException);
+      await expect(controller.getHealth()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
       try {
         await controller.getHealth();
       } catch (err) {
-        const res = (err as ServiceUnavailableException).getResponse() as Record<string, unknown>;
+        const res = (
+          err as ServiceUnavailableException
+        ).getResponse() as Record<string, unknown>;
         expect(res.status).toBe('degraded');
         expect((res.dependencies as any).postgres).toEqual({
           status: 'down',
@@ -157,11 +184,15 @@ describe('AppController', () => {
   describe('handleEvolutionWebhook', () => {
     it('should delegate webhook payload to CvOptimizationService', async () => {
       const payload = { text: '/cv 1' };
-      cvOptimizationService.handleEvolutionWebhook.mockResolvedValue({ status: 'completed' } as never);
+      cvOptimizationService.handleEvolutionWebhook.mockResolvedValue({
+        status: 'completed',
+      });
 
       const result = await appController.handleEvolutionWebhook(payload);
 
-      expect(cvOptimizationService.handleEvolutionWebhook).toHaveBeenCalledWith(payload);
+      expect(cvOptimizationService.handleEvolutionWebhook).toHaveBeenCalledWith(
+        payload,
+      );
       expect(result).toEqual({ status: 'completed' });
     });
   });
@@ -188,29 +219,54 @@ describe('AppController', () => {
 
     it('enforces ApiKeyAuthGuard on administrative routes', () => {
       const guard = new ApiKeyAuthGuard();
-      expect(() => guard.canActivate(mockContext({ headers: {} }))).toThrow(UnauthorizedException);
+      expect(() => guard.canActivate(mockContext({ headers: {} }))).toThrow(
+        UnauthorizedException,
+      );
 
       process.env.AUTHENTICATION_API_KEY = 'secret-123';
-      expect(() => guard.canActivate(mockContext({ headers: { apikey: 'wrong' } }))).toThrow(UnauthorizedException);
-      expect(guard.canActivate(mockContext({ headers: { apikey: 'secret-123' } }))).toBe(true);
-      expect(guard.canActivate(mockContext({ headers: { authorization: 'Bearer secret-123' } }))).toBe(true);
+      expect(() =>
+        guard.canActivate(mockContext({ headers: { apikey: 'wrong' } })),
+      ).toThrow(UnauthorizedException);
+      expect(
+        guard.canActivate(mockContext({ headers: { apikey: 'secret-123' } })),
+      ).toBe(true);
+      expect(
+        guard.canActivate(
+          mockContext({ headers: { authorization: 'Bearer secret-123' } }),
+        ),
+      ).toBe(true);
     });
 
     it('enforces WebhookSecretGuard when WEBHOOK_SECRET is configured', () => {
       const guard = new WebhookSecretGuard();
-      expect(guard.canActivate(mockContext({ headers: {}, body: {} }))).toBe(true);
+      expect(guard.canActivate(mockContext({ headers: {}, body: {} }))).toBe(
+        true,
+      );
 
       process.env.WEBHOOK_SECRET = 'wh-sec-999';
-      expect(() => guard.canActivate(mockContext({ headers: {}, query: {} }))).toThrow(UnauthorizedException);
-      expect(guard.canActivate(mockContext({ headers: { 'x-webhook-secret': 'wh-sec-999' } }))).toBe(true);
-      expect(guard.canActivate(mockContext({ headers: {}, query: { secret: 'wh-sec-999' } }))).toBe(true);
+      expect(() =>
+        guard.canActivate(mockContext({ headers: {}, query: {} })),
+      ).toThrow(UnauthorizedException);
+      expect(
+        guard.canActivate(
+          mockContext({ headers: { 'x-webhook-secret': 'wh-sec-999' } }),
+        ),
+      ).toBe(true);
+      expect(
+        guard.canActivate(
+          mockContext({ headers: {}, query: { secret: 'wh-sec-999' } }),
+        ),
+      ).toBe(true);
     });
 
     it('validates CreateInstanceDto, SendMessageDTO, and :instanceName param at runtime', () => {
       const pipe = new HttpValidationPipe();
 
       expect(() =>
-        pipe.transform({ instanceName: 'bad name!' }, { type: 'body', metatype: CreateInstanceDto }),
+        pipe.transform(
+          { instanceName: 'bad name!' },
+          { type: 'body', metatype: CreateInstanceDto },
+        ),
       ).toThrow(BadRequestException);
 
       const validCreate = pipe.transform(
@@ -220,7 +276,10 @@ describe('AppController', () => {
       expect(validCreate.instanceName).toBe('job-bot');
 
       expect(() =>
-        pipe.transform({ number: 'invalid', text: 'hi' }, { type: 'body', metatype: SendMessageDTO }),
+        pipe.transform(
+          { number: 'invalid', text: 'hi' },
+          { type: 'body', metatype: SendMessageDTO },
+        ),
       ).toThrow(BadRequestException);
 
       const validMsg = pipe.transform(
@@ -230,7 +289,11 @@ describe('AppController', () => {
       expect(validMsg.number).toBe('5511999999999');
 
       expect(() =>
-        pipe.transform('../etc/passwd', { type: 'param', data: 'instanceName', metatype: String }),
+        pipe.transform('../etc/passwd', {
+          type: 'param',
+          data: 'instanceName',
+          metatype: String,
+        }),
       ).toThrow(BadRequestException);
     });
   });

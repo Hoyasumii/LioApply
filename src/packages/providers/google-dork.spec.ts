@@ -72,8 +72,15 @@ describe('@lioapply/providers/google-dork', () => {
     });
 
     it('keeps ddg primary in auto mode and appends serpapi to fallback chain when serpApiKey is set', () => {
-      expect(resolveGoogleDorkBackendChain({ serpApiKey: 'serp-secret-123' })).toEqual(['ddg', 'serpapi']);
-      expect(resolveGoogleDorkBackend({ backend: 'serpapi', serpApiKey: 'serp-secret-123' })).toBe('serpapi');
+      expect(
+        resolveGoogleDorkBackendChain({ serpApiKey: 'serp-secret-123' }),
+      ).toEqual(['ddg', 'serpapi']);
+      expect(
+        resolveGoogleDorkBackend({
+          backend: 'serpapi',
+          serpApiKey: 'serp-secret-123',
+        }),
+      ).toBe('serpapi');
     });
   });
 
@@ -83,7 +90,12 @@ describe('@lioapply/providers/google-dork', () => {
         'NestJS',
         { label: 'Remoto (Brasil)', workplaceTypes: ['remote'] },
         {
-          atsSites: ['boards.greenhouse.io', 'jobs.lever.co', 'jobs.ashbyhq.com', 'gupy.io'],
+          atsSites: [
+            'boards.greenhouse.io',
+            'jobs.lever.co',
+            'jobs.ashbyhq.com',
+            'gupy.io',
+          ],
           sitesPerBatch: 3,
         },
       );
@@ -102,9 +114,13 @@ describe('@lioapply/providers/google-dork', () => {
 
   describe('buildBackendRequest', () => {
     it('builds native DuckDuckGo HTML request with df freshness filter', () => {
-      const req = buildBackendRequest('ddg', 'site:boards.greenhouse.io "NestJS"', {
-        freshness: 'day',
-      });
+      const req = buildBackendRequest(
+        'ddg',
+        'site:boards.greenhouse.io "NestJS"',
+        {
+          freshness: 'day',
+        },
+      );
       expect(req.url).toContain('https://html.duckduckgo.com/html/?');
       expect(req.url).toContain('df=d');
     });
@@ -126,17 +142,23 @@ describe('@lioapply/providers/google-dork', () => {
         braveApiKey: 'test-brave-key',
         freshness: 'day',
       });
-      expect(req.url).toContain('https://api.search.brave.com/res/v1/web/search?');
+      expect(req.url).toContain(
+        'https://api.search.brave.com/res/v1/web/search?',
+      );
       expect(req.url).toContain('freshness=pd');
       expect(req.headers['X-Subscription-Token']).toBe('test-brave-key');
     });
 
     it('builds Google CSE request with key, cx and dateRestrict', () => {
-      const req = buildBackendRequest('google-cse', 'site:boards.greenhouse.io "NestJS"', {
-        googleCseApiKey: 'g-key',
-        googleCseCx: 'g-cx',
-        freshness: 'day',
-      });
+      const req = buildBackendRequest(
+        'google-cse',
+        'site:boards.greenhouse.io "NestJS"',
+        {
+          googleCseApiKey: 'g-key',
+          googleCseCx: 'g-cx',
+          freshness: 'day',
+        },
+      );
       expect(req.url).toContain('https://www.googleapis.com/customsearch/v1?');
       expect(req.url).toContain('key=g-key');
       expect(req.url).toContain('cx=g-cx');
@@ -144,26 +166,41 @@ describe('@lioapply/providers/google-dork', () => {
     });
 
     it('builds SerpApi request with tbs=qdr:d and redacts api_key in buildSearchUrl', () => {
-      const req = buildBackendRequest('serpapi', 'site:jobs.ashbyhq.com "AI Engineer"', {
-        serpApiKey: 'super-secret-serp-key',
-        freshness: 'day',
-      });
+      const req = buildBackendRequest(
+        'serpapi',
+        'site:jobs.ashbyhq.com "AI Engineer"',
+        {
+          serpApiKey: 'super-secret-serp-key',
+          freshness: 'day',
+        },
+      );
       expect(req.url).toContain('https://serpapi.com/search.json?');
       expect(req.url).toContain('engine=google');
       expect(req.url).toContain('tbs=qdr%3Ad');
       expect(req.url).toContain('api_key=super-secret-serp-key');
 
-      const provider = googleDork({ backend: 'serpapi', serpApiKey: 'super-secret-serp-key' });
-      const loggedUrl = provider.buildSearchUrl('site:jobs.ashbyhq.com "AI Engineer"');
+      const provider = googleDork({
+        backend: 'serpapi',
+        serpApiKey: 'super-secret-serp-key',
+      });
+      const loggedUrl = provider.buildSearchUrl(
+        'site:jobs.ashbyhq.com "AI Engineer"',
+      );
       expect(loggedUrl).toContain('api_key=***');
       expect(loggedUrl).not.toContain('super-secret-serp-key');
-      expect(redactSearchUrl('https://www.googleapis.com/customsearch/v1?key=abc123&cx=99')).toContain('key=***');
+      expect(
+        redactSearchUrl(
+          'https://www.googleapis.com/customsearch/v1?key=abc123&cx=99',
+        ),
+      ).toContain('key=***');
     });
   });
 
   describe('parsers & metadata extraction', () => {
     it('parses DuckDuckGo HTML results and unwraps uddg redirect URLs', () => {
-      const encoded = encodeURIComponent('https://boards.greenhouse.io/acme/jobs/42?utm_source=ddg');
+      const encoded = encodeURIComponent(
+        'https://boards.greenhouse.io/acme/jobs/42?utm_source=ddg',
+      );
       const html = `
         <div class="result">
           <a class="result__a" href="//duckduckgo.com/l/?uddg=${encoded}&rut=abc">Job Application for Backend Engineer at Acme</a>
@@ -186,35 +223,81 @@ describe('@lioapply/providers/google-dork', () => {
     it('parses SearXNG, Brave and Google CSE payloads', () => {
       expect(
         parseSearxngPayload({
-          results: [{ title: 'Backend Dev at Acme', url: 'https://jobs.lever.co/acme/1', content: 'Node.js role' }],
+          results: [
+            {
+              title: 'Backend Dev at Acme',
+              url: 'https://jobs.lever.co/acme/1',
+              content: 'Node.js role',
+            },
+          ],
         }),
-      ).toEqual([{ title: 'Backend Dev at Acme', url: 'https://jobs.lever.co/acme/1', snippet: 'Node.js role' }]);
+      ).toEqual([
+        {
+          title: 'Backend Dev at Acme',
+          url: 'https://jobs.lever.co/acme/1',
+          snippet: 'Node.js role',
+        },
+      ]);
 
       expect(
         parseBraveSearchPayload({
           web: {
-            results: [{ title: 'Full Stack - Beta', url: 'https://boards.greenhouse.io/beta/jobs/2', description: 'TS' }],
+            results: [
+              {
+                title: 'Full Stack - Beta',
+                url: 'https://boards.greenhouse.io/beta/jobs/2',
+                description: 'TS',
+              },
+            ],
           },
         }),
-      ).toEqual([{ title: 'Full Stack - Beta', url: 'https://boards.greenhouse.io/beta/jobs/2', snippet: 'TS' }]);
+      ).toEqual([
+        {
+          title: 'Full Stack - Beta',
+          url: 'https://boards.greenhouse.io/beta/jobs/2',
+          snippet: 'TS',
+        },
+      ]);
 
       expect(
         parseGoogleCsePayload({
-          items: [{ title: 'Engenheiro Pleno', link: 'https://nubank.gupy.io/jobs/3', snippet: 'Remoto' }],
+          items: [
+            {
+              title: 'Engenheiro Pleno',
+              link: 'https://nubank.gupy.io/jobs/3',
+              snippet: 'Remoto',
+            },
+          ],
         }),
-      ).toEqual([{ title: 'Engenheiro Pleno', url: 'https://nubank.gupy.io/jobs/3', snippet: 'Remoto' }]);
+      ).toEqual([
+        {
+          title: 'Engenheiro Pleno',
+          url: 'https://nubank.gupy.io/jobs/3',
+          snippet: 'Remoto',
+        },
+      ]);
 
       expect(
         parseSerpApiPayload({
           organic_results: [
-            { title: 'AI Engineer at Vercel', link: 'https://jobs.ashbyhq.com/vercel/10', snippet: 'TypeScript' },
+            {
+              title: 'AI Engineer at Vercel',
+              link: 'https://jobs.ashbyhq.com/vercel/10',
+              snippet: 'TypeScript',
+            },
           ],
         }),
-      ).toEqual([{ title: 'AI Engineer at Vercel', url: 'https://jobs.ashbyhq.com/vercel/10', snippet: 'TypeScript' }]);
+      ).toEqual([
+        {
+          title: 'AI Engineer at Vercel',
+          url: 'https://jobs.ashbyhq.com/vercel/10',
+          snippet: 'TypeScript',
+        },
+      ]);
 
-      expect(() => parseSerpApiPayload({ error: 'Your account has run out of searches.' })).toThrow(
-        /SerpApi error: Your account has run out of searches/,
-      );
+      expect(() =>
+        parseSerpApiPayload({ error: 'Your account has run out of searches.' }),
+      ).toThrow(/SerpApi error: Your account has run out of searches/);
     });
 
     it('extracts company from ATS title patterns or URL slug and strips tracking params', () => {
@@ -232,9 +315,11 @@ describe('@lioapply/providers/google-dork', () => {
         }),
       ).toEqual({ title: 'Desenvolvedor Node.js', company: 'Mercado Livre' });
 
-      expect(canonicalizeDorkUrl('https://boards.greenhouse.io/acme/jobs/1?utm_source=google&gh_src=abc#apply')).toBe(
-        'https://boards.greenhouse.io/acme/jobs/1',
-      );
+      expect(
+        canonicalizeDorkUrl(
+          'https://boards.greenhouse.io/acme/jobs/1?utm_source=google&gh_src=abc#apply',
+        ),
+      ).toBe('https://boards.greenhouse.io/acme/jobs/1');
     });
   });
 
@@ -266,7 +351,7 @@ describe('@lioapply/providers/google-dork', () => {
           json: async () => ({}),
         });
 
-      global.fetch = fetchMock as unknown as typeof fetch;
+      global.fetch = fetchMock;
 
       const provider = googleDork({
         backend: 'searxng',
@@ -275,7 +360,10 @@ describe('@lioapply/providers/google-dork', () => {
         delayMs: 0,
       });
 
-      const jobs = await provider.fetchJobs!('NestJS', { label: 'Remoto', workplaceTypes: ['remote'] });
+      const jobs = await provider.fetchJobs!('NestJS', {
+        label: 'Remoto',
+        workplaceTypes: ['remote'],
+      });
 
       // Stopped on batch 2 (429) without calling batch 3
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -307,10 +395,11 @@ describe('@lioapply/providers/google-dork', () => {
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
-          text: async () => '<div class="anomaly-modal">Unfortunately, bots use DuckDuckGo too</div>',
+          text: async () =>
+            '<div class="anomaly-modal">Unfortunately, bots use DuckDuckGo too</div>',
         });
 
-      global.fetch = fetchMock as unknown as typeof fetch;
+      global.fetch = fetchMock;
 
       const provider = googleDork({
         backend: 'ddg',
@@ -378,14 +467,19 @@ describe('@lioapply/providers/google-dork', () => {
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
-          text: async () => '<div class="anomaly-modal">Unfortunately, bots use DuckDuckGo too</div>',
+          text: async () =>
+            '<div class="anomaly-modal">Unfortunately, bots use DuckDuckGo too</div>',
         })
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
           json: async () => ({
             organic_results: [
-              { title: 'Backend Engineer at Stripe', link: 'https://boards.greenhouse.io/stripe/jobs/11', snippet: 'TS' },
+              {
+                title: 'Backend Engineer at Stripe',
+                link: 'https://boards.greenhouse.io/stripe/jobs/11',
+                snippet: 'TS',
+              },
             ],
           }),
         })
@@ -394,12 +488,16 @@ describe('@lioapply/providers/google-dork', () => {
           status: 200,
           json: async () => ({
             organic_results: [
-              { title: 'Full Stack at Linear', link: 'https://jobs.ashbyhq.com/linear/22', snippet: 'React' },
+              {
+                title: 'Full Stack at Linear',
+                link: 'https://jobs.ashbyhq.com/linear/22',
+                snippet: 'React',
+              },
             ],
           }),
         });
 
-      global.fetch = fetchMock as unknown as typeof fetch;
+      global.fetch = fetchMock;
 
       const provider = googleDork({
         backend: 'ddg',
@@ -413,9 +511,15 @@ describe('@lioapply/providers/google-dork', () => {
       const jobs = await provider.fetchJobs!('TypeScript');
 
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(String(fetchMock.mock.calls[0][0])).toContain('html.duckduckgo.com');
-      expect(String(fetchMock.mock.calls[1][0])).toContain('serpapi.com/search.json');
-      expect(String(fetchMock.mock.calls[2][0])).toContain('serpapi.com/search.json');
+      expect(String(fetchMock.mock.calls[0][0])).toContain(
+        'html.duckduckgo.com',
+      );
+      expect(String(fetchMock.mock.calls[1][0])).toContain(
+        'serpapi.com/search.json',
+      );
+      expect(String(fetchMock.mock.calls[2][0])).toContain(
+        'serpapi.com/search.json',
+      );
       expect(jobs.map((j) => j.company)).toEqual(['Stripe', 'Linear']);
     });
   });

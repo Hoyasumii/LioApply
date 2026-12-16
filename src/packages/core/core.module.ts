@@ -33,7 +33,11 @@ export class LioApplyCoreModule {
           useFactory: (jobConfigService: JobConfigService) => {
             try {
               if (!jobConfigService.getConfig()) {
-                jobConfigService.loadConfig(typeof options?.profile === 'string' ? options.profile : undefined);
+                jobConfigService.loadConfig(
+                  typeof options?.profile === 'string'
+                    ? options.profile
+                    : undefined,
+                );
               }
               return createProviders(jobConfigService.getConfig()?.providers);
             } catch {
@@ -44,9 +48,12 @@ export class LioApplyCoreModule {
         },
         {
           provide: ClassifierService,
-          useFactory: (jobConfigService: JobConfigService, providers: ReturnType<typeof createProviders>) => {
+          useFactory: (
+            jobConfigService: JobConfigService,
+            providers: ReturnType<typeof createProviders>,
+          ) => {
             const service = new ClassifierService(jobConfigService, providers);
-            service.initializeProvider(options?.classifier as any);
+            service.initializeProvider(options?.classifier);
             return service;
           },
           inject: [JobConfigService, CLASSIFIER_PROVIDERS],
@@ -56,10 +63,16 @@ export class LioApplyCoreModule {
         LioApplyCoreService,
         {
           provide: LIOAPPLY_PROVIDERS,
-          useFactory: (jobConfigService: JobConfigService): IProviderConfig[] => {
+          useFactory: (
+            jobConfigService: JobConfigService,
+          ): IProviderConfig[] => {
             if (!options?.providers?.length && !jobConfigService.getConfig()) {
               try {
-                jobConfigService.loadConfig(typeof options?.profile === 'string' ? options.profile : undefined);
+                jobConfigService.loadConfig(
+                  typeof options?.profile === 'string'
+                    ? options.profile
+                    : undefined,
+                );
               } catch {
                 // Allows module bootstrap without jobs.config.yaml on disk
               }
@@ -79,7 +92,8 @@ export class LioApplyCoreModule {
         },
         {
           provide: LIOAPPLY_INSTANCE,
-          useFactory: (providers: IProviderConfig[]) => createLioApply({ ...options, providers }),
+          useFactory: (providers: IProviderConfig[]) =>
+            createLioApply({ ...options, providers }),
           inject: [LIOAPPLY_PROVIDERS],
         },
       ],

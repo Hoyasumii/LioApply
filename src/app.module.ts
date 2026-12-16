@@ -20,7 +20,11 @@ import { JobPageMetadataService } from './services/cv/job-page-metadata.service'
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     LioApplyCoreModule.register({
-      cv: typstCvEngine(process.env.CV_BASE_PATH ? { baseCv: process.env.CV_BASE_PATH } : undefined),
+      cv: typstCvEngine(
+        process.env.CV_BASE_PATH
+          ? { baseCv: process.env.CV_BASE_PATH }
+          : undefined,
+      ),
     }),
     LioApplyCvModule.register(),
   ],

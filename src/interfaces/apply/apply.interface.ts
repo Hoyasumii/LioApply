@@ -1,6 +1,10 @@
 import type { BaseCvData } from '../cv/cv.interface';
 
-export type BlockingGateType = 'captcha' | 'login_required' | 'two_factor' | 'ssrf_blocked';
+export type BlockingGateType =
+  | 'captcha'
+  | 'login_required'
+  | 'two_factor'
+  | 'ssrf_blocked';
 
 export interface BlockingGateInfo {
   type: BlockingGateType;

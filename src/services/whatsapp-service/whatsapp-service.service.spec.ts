@@ -42,7 +42,9 @@ describe('WhatsappService & WhatsappCommandService (#32)', () => {
     } as unknown as JobHistoryRepository;
     const tracking = new ApplicationTrackingService(repo, historyRepo);
     const sendMessage = jest.fn().mockResolvedValue({});
-    const handleCv = jest.fn().mockResolvedValue({ status: 'completed', fileName: 'cv.pdf' });
+    const handleCv = jest
+      .fn()
+      .mockResolvedValue({ status: 'completed', fileName: 'cv.pdf' });
 
     const cmdService = new WhatsappCommandService(
       tracking,
@@ -52,22 +54,43 @@ describe('WhatsappService & WhatsappCommandService (#32)', () => {
 
     const makePayload = (text: string) => ({
       instance: 'bot',
-      data: { key: { remoteJid: '5511999999999@s.whatsapp.net', fromMe: false }, message: { conversation: text } },
+      data: {
+        key: { remoteJid: '5511999999999@s.whatsapp.net', fromMe: false },
+        message: { conversation: text },
+      },
     });
 
     const helpRes = await cmdService.handleWebhook(makePayload('/help'));
     expect(helpRes).toEqual({ status: 'completed', command: 'help' });
-    expect(sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringContaining('/applied <ID>') }));
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('/applied <ID>'),
+      }),
+    );
 
-    const appliedRes = await cmdService.handleWebhook(makePayload('/applied #42'));
-    expect(appliedRes).toMatchObject({ status: 'completed', command: 'applied', jobStatus: 'applied' });
+    const appliedRes = await cmdService.handleWebhook(
+      makePayload('/applied #42'),
+    );
+    expect(appliedRes).toMatchObject({
+      status: 'completed',
+      command: 'applied',
+      jobStatus: 'applied',
+    });
 
     const skipRes = await cmdService.handleWebhook(makePayload('/skip 7'));
-    expect(skipRes).toMatchObject({ status: 'completed', command: 'skip', jobStatus: 'skipped' });
+    expect(skipRes).toMatchObject({
+      status: 'completed',
+      command: 'skip',
+      jobStatus: 'skipped',
+    });
 
     const statusRes = await cmdService.handleWebhook(makePayload('/status'));
     expect(statusRes).toMatchObject({ status: 'completed', command: 'status' });
-    expect(sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringContaining('Aplicadas: 1') }));
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('Aplicadas: 1'),
+      }),
+    );
 
     await cmdService.handleWebhook(makePayload('/cv 42'));
     expect(handleCv).toHaveBeenCalledTimes(1);

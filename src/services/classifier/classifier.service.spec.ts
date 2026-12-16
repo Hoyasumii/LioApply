@@ -185,13 +185,14 @@ describe('ClassifierService (System-One multi-provider)', () => {
               {
                 finish_reason: 'stop',
                 message: {
-                  content: '{"matches_profile":0.04,"is_actual_job_offer":0.95}',
+                  content:
+                    '{"matches_profile":0.04,"is_actual_job_offer":0.95}',
                 },
               },
             ],
           }),
         });
-      global.fetch = fetchMock as unknown as typeof fetch;
+      global.fetch = fetchMock;
 
       try {
         const client = new OpenAiCompatibleClassifierClient({
@@ -243,7 +244,9 @@ describe('ClassifierService (System-One multi-provider)', () => {
         } as unknown as JobConfigService;
 
         const service = createClassifierService(cfgMock);
-        expect(service.getActiveProviderName()).toBe('deepseek (deepseek-chat)');
+        expect(service.getActiveProviderName()).toBe(
+          'deepseek (deepseek-chat)',
+        );
       } finally {
         delete process.env.DEEPSEEK_API_KEY;
       }
@@ -270,7 +273,9 @@ describe('ClassifierService (System-One multi-provider)', () => {
       ]);
 
       const failingPrimary = {
-        systemOne: jest.fn().mockRejectedValue(new Error('HTTP 429: Rate limit exceeded')),
+        systemOne: jest
+          .fn()
+          .mockRejectedValue(new Error('HTTP 429: Rate limit exceeded')),
       };
       const workingFallback = {
         systemOne: jest.fn().mockResolvedValue({
@@ -286,22 +291,36 @@ describe('ClassifierService (System-One multi-provider)', () => {
       ]);
 
       const res = await customOrderService.evaluateJob(
-        { title: 'Dev Node Pleno', company: 'Acme', text: 'Node.js, TypeScript' },
+        {
+          title: 'Dev Node Pleno',
+          company: 'Acme',
+          text: 'Node.js, TypeScript',
+        },
         sampleProfile,
       );
       expect(res.shouldApply).toBe(true);
       expect(res.score).toBe(90);
       expect(failingPrimary.systemOne).toHaveBeenCalledTimes(1);
       expect(workingFallback.systemOne).toHaveBeenCalledTimes(1);
-      expect(customOrderService.getActiveProviderName()).toBe('openrouter (fallback)');
+      expect(customOrderService.getActiveProviderName()).toBe(
+        'openrouter (fallback)',
+      );
     });
 
     it('records friendly AllProvidersExhaustedError when all classifier providers fail', async () => {
       const service = makeService();
-      const failing1 = { systemOne: jest.fn().mockRejectedValue(new Error('429 quota exceeded')) };
-      const failing2 = { systemOne: jest.fn().mockRejectedValue(new Error('503 service unavailable')) };
+      const failing1 = {
+        systemOne: jest.fn().mockRejectedValue(new Error('429 quota exceeded')),
+      };
+      const failing2 = {
+        systemOne: jest
+          .fn()
+          .mockRejectedValue(new Error('503 service unavailable')),
+      };
 
-      service.setClientForTesting(failing1, 'groq', [{ client: failing2, name: 'gemini' }]);
+      service.setClientForTesting(failing1, 'groq', [
+        { client: failing2, name: 'gemini' },
+      ]);
 
       const res = await service.evaluateJob(
         { title: 'Dev Node', company: 'Acme', text: 'Node.js' },

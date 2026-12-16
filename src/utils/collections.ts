@@ -1,16 +1,24 @@
 /** Splits a comma-separated string into trimmed, non-empty entries. */
 export const csv = (value?: string): string[] =>
-  value ? value.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  value
+    ? value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
 
 /** Returns the value when it is an array, otherwise an empty array. */
-export const arr = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+export const arr = <T>(value: unknown): T[] =>
+  Array.isArray(value) ? (value as T[]) : [];
 
 /** Returns `val` when it is a non-empty array, otherwise the fallback. */
 export const nonEmptyArr = <T>(val: T[] | undefined, fallback: T[]): T[] =>
   Array.isArray(val) && val.length > 0 ? val : fallback;
 
 /** Keeps only string entries with content, optionally dropping values listed in `blockedValues` (case-insensitive). */
-export const pickNonEmptyRecord = <T extends Record<string, string | undefined>>(
+export const pickNonEmptyRecord = <
+  T extends Record<string, string | undefined>,
+>(
   rec: T | undefined,
   blockedValues?: Set<string>,
 ): Partial<T> => {

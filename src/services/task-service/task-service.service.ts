@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { JobConfigService, LIOAPPLY_INSTANCE, type LioApplyInstance } from '@lioapply/core';
+import {
+  JobConfigService,
+  LIOAPPLY_INSTANCE,
+  type LioApplyInstance,
+} from '@lioapply/core';
 import { JobHistoryRepository } from '../../repositories/job-history.repository';
 import { WhatsappService } from '../whatsapp-service/whatsapp-service.service';
 import { JobDigestFormatter } from './job-digest.formatter';
@@ -16,7 +20,9 @@ export class TaskService {
     private readonly whatsappService: WhatsappService,
     private readonly historyRepository: JobHistoryRepository,
     private readonly digestFormatter: JobDigestFormatter,
-    @Optional() @Inject(LIOAPPLY_INSTANCE) private readonly lio?: LioApplyInstance,
+    @Optional()
+    @Inject(LIOAPPLY_INSTANCE)
+    private readonly lio?: LioApplyInstance,
     @Optional() private readonly emailSyncService?: EmailSyncService,
     @Optional() private readonly configService?: JobConfigService,
   ) {}
@@ -72,18 +78,24 @@ export class TaskService {
             } catch (err) {
               const errMsg = err instanceof Error ? err.message : String(err);
               runErrors.push(`[whatsapp-alert] ${errMsg}`);
-              this.logger.warn(`Não foi possível enviar alerta de limite de IA no WhatsApp: ${errMsg}`);
+              this.logger.warn(
+                `Não foi possível enviar alerta de limite de IA no WhatsApp: ${errMsg}`,
+              );
             }
           }
         }
-        this.logger.log('Nenhuma nova vaga aprovada passou pelos filtros nesta execução.');
+        this.logger.log(
+          'Nenhuma nova vaga aprovada passou pelos filtros nesta execução.',
+        );
         return [];
       }
 
       const instanceName = process.env.INSTANCE_NAME;
       const recipientNumber = process.env.WHATSAPP_NUMBER;
       if (!instanceName || !recipientNumber) {
-        throw new Error('INSTANCE_NAME e WHATSAPP_NUMBER são obrigatórios para enviar o digest no WhatsApp.');
+        throw new Error(
+          'INSTANCE_NAME e WHATSAPP_NUMBER são obrigatórios para enviar o digest no WhatsApp.',
+        );
       }
 
       const savedRecords =
@@ -97,13 +109,17 @@ export class TaskService {
         )) || [];
       savedCount = savedRecords.length;
 
-      const urlToId = new Map(savedRecords.filter((r) => r.url && r.id).map((r) => [r.url, r.id!]));
+      const urlToId = new Map(
+        savedRecords.filter((r) => r.url && r.id).map((r) => [r.url, r.id!]),
+      );
       for (const job of approvedJobs) {
         const dbId = urlToId.get(job.url);
         if (dbId) job.id = dbId;
       }
 
-      const savedIds = savedRecords.map((r) => r.id).filter((id): id is number => typeof id === 'number');
+      const savedIds = savedRecords
+        .map((r) => r.id)
+        .filter((id): id is number => typeof id === 'number');
       try {
         await this.whatsappService.sendMessage({
           instanceName,
@@ -113,8 +129,13 @@ export class TaskService {
         });
         whatsappNotified = true;
       } catch (error) {
-        if (savedIds.length > 0 && typeof this.historyRepository.deleteByIds === 'function') {
-          await this.historyRepository.deleteByIds(savedIds).catch(() => undefined);
+        if (
+          savedIds.length > 0 &&
+          typeof this.historyRepository.deleteByIds === 'function'
+        ) {
+          await this.historyRepository
+            .deleteByIds(savedIds)
+            .catch(() => undefined);
         }
         savedCount = 0;
         throw error;
@@ -154,11 +175,20 @@ export class TaskService {
       };
 
       this.lastRunMetrics = summary;
-      this.logger.log(`📊 [Metrics] Resumo da execução: ${JSON.stringify(summary)}`);
+      this.logger.log(
+        `📊 [Metrics] Resumo da execução: ${JSON.stringify(summary)}`,
+      );
 
-      const retentionDays = this.configService?.getRetentionDays?.() ?? (Number(process.env.JOB_RETENTION_DAYS || 90));
-      if (retentionDays > 0 && typeof this.historyRepository.pruneExpiredJobs === 'function') {
-        await this.historyRepository.pruneExpiredJobs(retentionDays).catch(() => undefined);
+      const retentionDays =
+        this.configService?.getRetentionDays?.() ??
+        Number(process.env.JOB_RETENTION_DAYS || 90);
+      if (
+        retentionDays > 0 &&
+        typeof this.historyRepository.pruneExpiredJobs === 'function'
+      ) {
+        await this.historyRepository
+          .pruneExpiredJobs(retentionDays)
+          .catch(() => undefined);
       }
     }
   }

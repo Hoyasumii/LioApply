@@ -1,6 +1,13 @@
 import { LlmProvider } from './llm-provider';
-import { type ProviderDefinition, type ProviderOverrideEntry } from '../../../interfaces/classifier/classifier.interface';
-export { type ProviderDefinition, type ProviderOverrideEntry, type ProviderProtocol } from '../../../interfaces/classifier/classifier.interface';
+import {
+  type ProviderDefinition,
+  type ProviderOverrideEntry,
+} from '../../../interfaces/classifier/classifier.interface';
+export {
+  type ProviderDefinition,
+  type ProviderOverrideEntry,
+  type ProviderProtocol,
+} from '../../../interfaces/classifier/classifier.interface';
 
 export const CLASSIFIER_PROVIDERS = 'CLASSIFIER_PROVIDERS';
 
@@ -55,15 +62,23 @@ export const BUILTIN_PROVIDER_PRESETS: ProviderDefinition[] = [
   },
 ];
 
-export function createProviders(overrides?: Record<string, ProviderOverrideEntry>): LlmProvider[] {
-  const defs = new Map<string, ProviderDefinition>(BUILTIN_PROVIDER_PRESETS.map((p) => [p.id, p]));
+export function createProviders(
+  overrides?: Record<string, ProviderOverrideEntry>,
+): LlmProvider[] {
+  const defs = new Map<string, ProviderDefinition>(
+    BUILTIN_PROVIDER_PRESETS.map((p) => [p.id, p]),
+  );
 
   for (const [rawId, entry] of Object.entries(overrides || {})) {
     const id = rawId.trim().toLowerCase();
     if (!id || !entry || typeof entry !== 'object') continue;
 
     const base = defs.get(id);
-    const keyEnvs = entry.keyEnvs?.length ? entry.keyEnvs : entry.apiKeyEnv ? [entry.apiKeyEnv] : base?.keyEnvs;
+    const keyEnvs = entry.keyEnvs?.length
+      ? entry.keyEnvs
+      : entry.apiKeyEnv
+        ? [entry.apiKeyEnv]
+        : base?.keyEnvs;
     const merged: ProviderDefinition = {
       id,
       protocol: entry.protocol || base?.protocol || 'openai-compatible',
@@ -74,7 +89,8 @@ export function createProviders(overrides?: Record<string, ProviderOverrideEntry
       keyEnvs,
       urlEnvs: entry.urlEnvs ?? base?.urlEnvs,
       modelEnvs: entry.modelEnvs ?? base?.modelEnvs,
-      requiresKey: entry.requiresKey ?? base?.requiresKey ?? Boolean(keyEnvs?.length),
+      requiresKey:
+        entry.requiresKey ?? base?.requiresKey ?? Boolean(keyEnvs?.length),
       headers: entry.headers ?? base?.headers,
       supportsChat: entry.supportsChat ?? base?.supportsChat,
     };

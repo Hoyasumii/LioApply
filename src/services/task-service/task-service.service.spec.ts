@@ -73,7 +73,9 @@ describe('TaskService', () => {
   it('sends a friendly WhatsApp alert when all classifier providers are exhausted', async () => {
     mockLioApply.searchAndClassify.mockResolvedValueOnce({
       rawCount: 4,
-      uniqueCandidates: [{ title: 'Dev', company: 'X', text: 'Y', url: 'https://x' }],
+      uniqueCandidates: [
+        { title: 'Dev', company: 'X', text: 'Y', url: 'https://x' },
+      ],
       approvedJobs: [],
       digestText: '',
       classifierExhaustedMessage: '⚠️ *Limite de IA atingido no LioApply*',
@@ -96,8 +98,18 @@ describe('TaskService', () => {
     mockLioApply.searchAndClassify.mockResolvedValueOnce({
       rawCount: 8,
       uniqueCandidates: [
-        { title: 'Node Dev', company: 'Acme', text: 'Node', url: 'https://acme.com/1' },
-        { title: 'React Dev', company: 'Beta', text: 'React', url: 'https://beta.com/2' },
+        {
+          title: 'Node Dev',
+          company: 'Acme',
+          text: 'Node',
+          url: 'https://acme.com/1',
+        },
+        {
+          title: 'React Dev',
+          company: 'Beta',
+          text: 'React',
+          url: 'https://beta.com/2',
+        },
       ],
       approvedJobs: [
         {
@@ -148,7 +160,9 @@ describe('TaskService', () => {
       errors: ['[scrape:indeed] HTTP 403'],
     });
 
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('📊 [Metrics] Resumo da execução: {'));
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringContaining('📊 [Metrics] Resumo da execução: {'),
+    );
   });
 
   it('prunes expired sent_jobs while preserving non-skipped tracked applications (#33)', async () => {

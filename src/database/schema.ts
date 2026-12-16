@@ -1,4 +1,12 @@
-import { pgTable, serial, integer, text, timestamp, jsonb, index } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  serial,
+  integer,
+  text,
+  timestamp,
+  jsonb,
+  index,
+} from 'drizzle-orm/pg-core';
 import type { ApplicationEventDto } from '../interfaces/applications/application.interface';
 
 export const sentJobs = pgTable(
@@ -31,10 +39,17 @@ export const jobApplications = pgTable(
     description: text('description'),
     status: text('status').notNull().default('applied'),
     notes: text('notes'),
-    events: jsonb('events').$type<ApplicationEventDto[]>().notNull().default([]),
+    events: jsonb('events')
+      .$type<ApplicationEventDto[]>()
+      .notNull()
+      .default([]),
     applied_at: timestamp('applied_at', { withTimezone: true }),
-    created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-    updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    created_at: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updated_at: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index('idx_job_applications_status').on(table.status),

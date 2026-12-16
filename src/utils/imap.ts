@@ -1,6 +1,9 @@
 import * as cheerio from 'cheerio';
 import * as tls from 'tls';
-import { EmailImapConfig, ParsedInboxEmail } from '../interfaces/applications/application.interface';
+import {
+  EmailImapConfig,
+  ParsedInboxEmail,
+} from '../interfaces/applications/application.interface';
 import { collapseSpaces } from './text';
 
 const IMAP_HOSTS: Record<string, string> = {
@@ -22,17 +25,37 @@ const IMAP_HOSTS: Record<string, string> = {
   'uol.com.br': 'imap.uol.com.br',
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
-export function resolveImapConfigFromEnv(env: Record<string, string | undefined> = process.env): EmailImapConfig | null {
+export function resolveImapConfigFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): EmailImapConfig | null {
   const email = (env.EMAIL_ADDRESS || '').trim();
   const rawPass = (env.EMAIL_APP_PASSWORD || '').trim();
   if (!email || !rawPass) return null;
 
   // Strip spaces from 16-char App Passwords ("xxxx xxxx xxxx xxxx")
-  const password = /^[a-zA-Z0-9]{4}(?:\s+[a-zA-Z0-9]{4}){3}$/.test(rawPass) ? rawPass.replace(/\s+/g, '') : rawPass;
+  const password = /^[a-zA-Z0-9]{4}(?:\s+[a-zA-Z0-9]{4}){3}$/.test(rawPass)
+    ? rawPass.replace(/\s+/g, '')
+    : rawPass;
   const domain = email.split('@')[1]?.toLowerCase() || '';
-  const host = (env.EMAIL_IMAP_HOST || '').trim() || IMAP_HOSTS[domain] || (domain ? `imap.${domain}` : '');
+  const host =
+    (env.EMAIL_IMAP_HOST || '').trim() ||
+    IMAP_HOSTS[domain] ||
+    (domain ? `imap.${domain}` : '');
   if (!host) return null;
 
   const port = Number(env.EMAIL_IMAP_PORT || 993);
@@ -53,7 +76,10 @@ export function decodeQuotedPrintable(input: string): string {
   const unfolded = input.replace(/=\r?\n/g, '');
   const bytes: number[] = [];
   for (let i = 0; i < unfolded.length; i++) {
-    if (unfolded[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))) {
+    if (
+      unfolded[i] === '=' &&
+      /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))
+    ) {
       bytes.push(parseInt(unfolded.slice(i + 1, i + 3), 16));
       i += 2;
     } else {
@@ -66,15 +92,18 @@ export function decodeQuotedPrintable(input: string): string {
 export function decodeMimeHeader(raw: string): string {
   return (raw || '')
     .replace(/\r?\n[ \t]+/g, ' ')
-    .replace(/=\?[^?]+\?([bBqQ])\?([^?]*)\?=/g, (_, enc: string, text: string) => {
-      try {
-        return enc.toUpperCase() === 'B'
-          ? Buffer.from(text, 'base64').toString('utf-8')
-          : decodeQuotedPrintable(text.replace(/_/g, ' '));
-      } catch {
-        return text;
-      }
-    })
+    .replace(
+      /=\?[^?]+\?([bBqQ])\?([^?]*)\?=/g,
+      (_, enc: string, text: string) => {
+        try {
+          return enc.toUpperCase() === 'B'
+            ? Buffer.from(text, 'base64').toString('utf-8')
+            : decodeQuotedPrintable(text.replace(/_/g, ' '));
+        } catch {
+          return text;
+        }
+      },
+    )
     .trim();
 }
 
@@ -93,18 +122,23 @@ export function extractPlainTextFromMimeBody(rawBody: string): string {
 
   const isB64 = /Content-Transfer-Encoding:\s*base64/i.test(content);
   const isQp = /Content-Transfer-Encoding:\s*quoted-printable/i.test(content);
-  const splitIdx = /^Content-/im.test(content) ? content.search(/\r?\n\r?\n/) : -1;
+  const splitIdx = /^Content-/im.test(content)
+    ? content.search(/\r?\n\r?\n/)
+    : -1;
   if (splitIdx !== -1) content = content.slice(splitIdx).trim();
 
   if (isB64) {
     try {
-      content = Buffer.from(content.replace(/\s+/g, ''), 'base64').toString('utf-8');
+      content = Buffer.from(content.replace(/\s+/g, ''), 'base64').toString(
+        'utf-8',
+      );
     } catch {}
   } else if (isQp || /=3D|=[0-9A-F]{2}/i.test(content)) {
     content = decodeQuotedPrintable(content);
   }
 
-  if (/<(?:html|body|div|p|br|table)\b/i.test(content)) content = cheerio.load(content).text();
+  if (/<(?:html|body|div|p|br|table)\b/i.test(content))
+    content = cheerio.load(content).text();
   return collapseSpaces(content).slice(0, 1500);
 }
 
@@ -119,14 +153,26 @@ export function parseImapFetchResponse(rawDump: string): ParsedInboxEmail[] {
       const uid = Number(block.match(/\bUID\s+(\d+)/i)?.[1]);
       if (!uid) return [];
 
-      const hdrMatch = block.match(/BODY\[HEADER\.FIELDS[^\]]*\]\s*\{(\d+)\}\r?\n([\s\S]*)/i);
-      const hdrText = hdrMatch ? sliceLiteral(hdrMatch[2], Number(hdrMatch[1])) : '';
+      const hdrMatch = block.match(
+        /BODY\[HEADER\.FIELDS[^\]]*\]\s*\{(\d+)\}\r?\n([\s\S]*)/i,
+      );
+      const hdrText = hdrMatch
+        ? sliceLiteral(hdrMatch[2], Number(hdrMatch[1]))
+        : '';
       const rest = hdrMatch ? hdrMatch[2] : block;
-      const txtMatch = rest.match(/BODY\[TEXT\](?:<\d+>)?\s*\{(\d+)\}\r?\n([\s\S]*)/i);
-      const bodyRaw = txtMatch ? sliceLiteral(txtMatch[2], Number(txtMatch[1])) : '';
+      const txtMatch = rest.match(
+        /BODY\[TEXT\](?:<\d+>)?\s*\{(\d+)\}\r?\n([\s\S]*)/i,
+      );
+      const bodyRaw = txtMatch
+        ? sliceLiteral(txtMatch[2], Number(txtMatch[1]))
+        : '';
 
       const hdr = (name: string) =>
-        decodeMimeHeader(hdrText.match(new RegExp(`^${name}:\\s*(.+(?:\\r?\\n[ \\t]+.+)*)`, 'im'))?.[1] || '');
+        decodeMimeHeader(
+          hdrText.match(
+            new RegExp(`^${name}:\\s*(.+(?:\\r?\\n[ \\t]+.+)*)`, 'im'),
+          )?.[1] || '',
+        );
       const from = hdr('From');
       const subject = hdr('Subject');
       if (!from && !subject) return [];
@@ -134,7 +180,8 @@ export function parseImapFetchResponse(rawDump: string): ParsedInboxEmail[] {
       return [
         {
           uid,
-          messageId: hdr('Message-ID') || `imap-uid-${uid}-${subject.slice(0, 40)}`,
+          messageId:
+            hdr('Message-ID') || `imap-uid-${uid}-${subject.slice(0, 40)}`,
           from,
           subject,
           date: hdr('Date') || undefined,
@@ -144,7 +191,8 @@ export function parseImapFetchResponse(rawDump: string): ParsedInboxEmail[] {
     });
 }
 
-const quoteImap = (v: string): string => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+const quoteImap = (v: string): string =>
+  `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 export async function fetchRecentEmailsViaImap(
   config: EmailImapConfig,
@@ -152,7 +200,15 @@ export async function fetchRecentEmailsViaImap(
   afterUid = 0,
 ): Promise<ParsedInboxEmail[]> {
   const socket = await new Promise<tls.TLSSocket>((resolve, reject) => {
-    const s = tls.connect({ host: config.host, port: config.port, servername: config.host, timeout: 15000 }, () => resolve(s));
+    const s = tls.connect(
+      {
+        host: config.host,
+        port: config.port,
+        servername: config.host,
+        timeout: 15000,
+      },
+      () => resolve(s),
+    );
     s.once('error', reject);
     s.once('timeout', () => {
       s.destroy();
@@ -171,7 +227,13 @@ export async function fetchRecentEmailsViaImap(
   const wait = (pred: (b: string) => boolean, ms = 20000) =>
     new Promise<string>((resolve, reject) => {
       if (pred(buf)) return resolve(buf);
-      const t = setTimeout(() => ((notify = null), reject(new Error('Timeout aguardando resposta IMAP.'))), ms);
+      const t = setTimeout(
+        () => (
+          (notify = null),
+          reject(new Error('Timeout aguardando resposta IMAP.'))
+        ),
+        ms,
+      );
       notify = (b) => pred(b) && (clearTimeout(t), (notify = null), resolve(b));
     });
 
@@ -181,17 +243,26 @@ export async function fetchRecentEmailsViaImap(
     const re = new RegExp(`^${tag} (OK|NO|BAD) (.*)$`, 'm');
     const out = await wait((b) => re.test(b));
     const m = out.match(re);
-    if (m?.[1] !== 'OK') throw new Error(`Comando IMAP ${tag} recusado: ${m?.[2] || 'erro'}`);
+    if (m?.[1] !== 'OK')
+      throw new Error(`Comando IMAP ${tag} recusado: ${m?.[2] || 'erro'}`);
     return out;
   };
 
   try {
     await wait((b) => /^\* OK/m.test(b));
-    await cmd('A1', `LOGIN ${quoteImap(config.email)} ${quoteImap(config.password)}`);
+    await cmd(
+      'A1',
+      `LOGIN ${quoteImap(config.email)} ${quoteImap(config.password)}`,
+    );
     await cmd('A2', 'EXAMINE "INBOX"'); // read-only: never marks unread messages as Seen
 
-    const since = formatImapSinceDate(new Date(Date.now() - config.lookbackDays * 86400_000));
-    const searchCmd = afterUid > 0 ? `UID SEARCH UID ${afterUid + 1}:*` : `UID SEARCH SINCE ${since}`;
+    const since = formatImapSinceDate(
+      new Date(Date.now() - config.lookbackDays * 86400_000),
+    );
+    const searchCmd =
+      afterUid > 0
+        ? `UID SEARCH UID ${afterUid + 1}:*`
+        : `UID SEARCH SINCE ${since}`;
     const searchOut = await cmd('A3', searchCmd);
     const uids = (searchOut.match(/^\* SEARCH(?:\s+([\d\s]+))?$/m)?.[1] || '')
       .trim()

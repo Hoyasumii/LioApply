@@ -3,7 +3,10 @@ import { escapeWhatsappMarkdown as esc } from '../../utils/text';
 import { ApplicationTrackingService } from '../applications/application-tracking.service';
 import { AutoApplyService } from '../apply/apply.service';
 import { CvOptimizationService } from '../cv/cv-optimization.service';
-import { parseEvolutionWebhook, parseWhatsappBotCommand } from '../cv/cv-webhook.parser';
+import {
+  parseEvolutionWebhook,
+  parseWhatsappBotCommand,
+} from '../cv/cv-webhook.parser';
 import { WhatsappService } from './whatsapp-service.service';
 
 const HELP_TEXT = [
@@ -41,10 +44,13 @@ export class WhatsappCommandService {
     }
 
     const number = webhook.senderNumber || process.env.WHATSAPP_NUMBER;
-    const instanceName = webhook.instance || process.env.INSTANCE_NAME || 'job-bot';
+    const instanceName =
+      webhook.instance || process.env.INSTANCE_NAME || 'job-bot';
     const reply = (text: string) =>
       number && instanceName && this.whatsapp
-        ? this.whatsapp.sendMessage({ instanceName, number, text, delay: 400 }).catch(() => undefined)
+        ? this.whatsapp
+            .sendMessage({ instanceName, number, text, delay: 400 })
+            .catch(() => undefined)
         : Promise.resolve();
 
     try {
@@ -53,32 +59,57 @@ export class WhatsappCommandService {
         return { status: 'completed', command: 'help' };
       }
 
-      if (cmd.type === 'apply_dry_run' || cmd.type === 'apply_confirm' || cmd.type === 'apply_cancel') {
+      if (
+        cmd.type === 'apply_dry_run' ||
+        cmd.type === 'apply_confirm' ||
+        cmd.type === 'apply_cancel'
+      ) {
         if (!this.autoApply) throw new Error('AutoApplyService indisponível.');
         if (cmd.type === 'apply_cancel') {
           const cancelled = this.autoApply.cancelPlan(cmd.planId);
-          await reply(cancelled ? `🗑️ Plano \`${cmd.planId}\` cancelado.` : `ℹ️ Plano \`${cmd.planId}\` não encontrado.`);
+          await reply(
+            cancelled
+              ? `🗑️ Plano \`${cmd.planId}\` cancelado.`
+              : `ℹ️ Plano \`${cmd.planId}\` não encontrado.`,
+          );
           return { status: 'completed', command: 'apply_cancel', cancelled };
         }
         if (cmd.type === 'apply_dry_run') {
-          await reply('⏳ *Preparando AutoApply (dry-run)...*\nOtimizando currículo e inspecionando formulário.');
-          const res = await this.autoApply.prepareDryRun({ sentJobId: cmd.jobId, url: cmd.url });
+          await reply(
+            '⏳ *Preparando AutoApply (dry-run)...*\nOtimizando currículo e inspecionando formulário.',
+          );
+          const res = await this.autoApply.prepareDryRun({
+            sentJobId: cmd.jobId,
+            url: cmd.url,
+          });
           await reply(res.message);
-          return { status: res.status, command: 'apply_dry_run', planId: res.plan.planId };
+          return {
+            status: res.status,
+            command: 'apply_dry_run',
+            planId: res.plan.planId,
+          };
         }
         await reply(`🚀 *Submetendo candidatura aprovada (${cmd.planId})...*`);
         const res = await this.autoApply.confirmAndSubmit(cmd.planId);
         await reply(res.message);
-        return { status: res.status, command: 'apply_confirm', applicationId: res.applicationId };
+        return {
+          status: res.status,
+          command: 'apply_confirm',
+          applicationId: res.applicationId,
+        };
       }
 
       if (cmd.type === 'status') {
-        const { summary, applications } = await this.tracking.listApplications();
+        const { summary, applications } =
+          await this.tracking.listApplications();
         const b = summary.byStatus;
         const recent = applications
           .filter((a) => a.status !== 'skipped')
           .slice(0, 5)
-          .map((a) => `• *${esc(a.title)}* (${esc(a.company || '—')}) — \`${a.status}\``);
+          .map(
+            (a) =>
+              `• *${esc(a.title)}* (${esc(a.company || '—')}) — \`${a.status}\``,
+          );
         await reply(
           [
             `📊 *Status das Candidaturas (${summary.total})*`,
@@ -91,9 +122,20 @@ export class WhatsappCommandService {
       }
 
       const status = cmd.type === 'applied' ? 'applied' : 'skipped';
-      const app = await this.tracking.trackApplication({ sentJobId: cmd.jobId, status, source: 'whatsapp' });
-      await reply(`${status === 'applied' ? '✅' : '⏭️'} Vaga *[#${cmd.jobId}]* → \`${status}\`: *${esc(app.title)}*`);
-      return { status: 'completed', command: cmd.type, applicationId: app.id, jobStatus: app.status };
+      const app = await this.tracking.trackApplication({
+        sentJobId: cmd.jobId,
+        status,
+        source: 'whatsapp',
+      });
+      await reply(
+        `${status === 'applied' ? '✅' : '⏭️'} Vaga *[#${cmd.jobId}]* → \`${status}\`: *${esc(app.title)}*`,
+      );
+      return {
+        status: 'completed',
+        command: cmd.type,
+        applicationId: app.id,
+        jobStatus: app.status,
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`⚠️ Falha em /${cmd.type}: ${message}`);

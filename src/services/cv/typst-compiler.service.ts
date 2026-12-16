@@ -32,9 +32,15 @@ export class TypstCompilerService {
 
     try {
       await fs.promises.writeFile(inputTypPath, typstSource, 'utf8');
-      await execFileAsync(this.resolveTypstBinary(), ['compile', inputTypPath, outputPdfPath], { timeout: 15000 });
+      await execFileAsync(
+        this.resolveTypstBinary(),
+        ['compile', inputTypPath, outputPdfPath],
+        { timeout: 15000 },
+      );
       const pdfBuffer = await fs.promises.readFile(outputPdfPath);
-      this.logger.log(`📄 Currículo compilado com sucesso via Typst (${(pdfBuffer.length / 1024).toFixed(1)} KB).`);
+      this.logger.log(
+        `📄 Currículo compilado com sucesso via Typst (${(pdfBuffer.length / 1024).toFixed(1)} KB).`,
+      );
       return pdfBuffer;
     } finally {
       await fs.promises.unlink(inputTypPath).catch(() => undefined);

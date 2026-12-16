@@ -1,4 +1,10 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as fs from 'fs';
@@ -41,7 +47,8 @@ const APPLICATIONS_DDL = `
   CREATE TABLE IF NOT EXISTS lioapply_kv (key TEXT PRIMARY KEY, val TEXT NOT NULL);
 `;
 
-const isAppliedStatus = (status: ApplicationStatus): boolean => status !== 'saved' && status !== 'skipped';
+const isAppliedStatus = (status: ApplicationStatus): boolean =>
+  status !== 'saved' && status !== 'skipped';
 
 @Injectable()
 export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
@@ -67,17 +74,32 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     if (this.initialized) return;
     this.initialized = true;
-    const conn = (process.env.DATABASE_URL || process.env.DATABASE_CONNECTION_URI || '').trim();
+    const conn = (
+      process.env.DATABASE_URL ||
+      process.env.DATABASE_CONNECTION_URI ||
+      ''
+    ).trim();
     if (!conn || this.customStorageFile) return;
 
-    this.pool = new Pool({ connectionString: conn, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
-    this.pool.on('error', (err) => this.logger.error('Erro no pool PostgreSQL (ApplicationRepository):', err));
+    this.pool = new Pool({
+      connectionString: conn,
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 30000,
+    });
+    this.pool.on('error', (err) =>
+      this.logger.error(
+        'Erro no pool PostgreSQL (ApplicationRepository):',
+        err,
+      ),
+    );
     this.db = drizzle(this.pool, { schema: { jobApplications } });
 
     try {
       await this.pool.query(APPLICATIONS_DDL);
     } catch (err) {
-      this.logger.warn(`⚠️ PostgreSQL indisponível (${err instanceof Error ? err.message : err}); usando JSON local.`);
+      this.logger.warn(
+        `⚠️ PostgreSQL indisponível (${err instanceof Error ? err.message : err}); usando JSON local.`,
+      );
       await this.pool.end().catch(() => undefined);
       this.pool = undefined;
       this.db = undefined;
@@ -92,35 +114,65 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
     if (!this.initialized) await this.onModuleInit();
   }
 
-  async list(options?: { status?: ApplicationStatus; includeEvents?: boolean }): Promise<JobApplicationDto[]> {
+  async list(options?: {
+    status?: ApplicationStatus;
+    includeEvents?: boolean;
+  }): Promise<JobApplicationDto[]> {
     await this.ready();
     const items = this.db
       ? (
           await (options?.status
-            ? this.db.select().from(jobApplications).where(eq(jobApplications.status, options.status)).orderBy(desc(jobApplications.updated_at))
-            : this.db.select().from(jobApplications).orderBy(desc(jobApplications.updated_at)))
+            ? this.db
+                .select()
+                .from(jobApplications)
+                .where(eq(jobApplications.status, options.status))
+                .orderBy(desc(jobApplications.updated_at))
+            : this.db
+                .select()
+                .from(jobApplications)
+                .orderBy(desc(jobApplications.updated_at)))
         ).map((r) => this.mapRow(r))
       : this.readJson()
-          .applications.filter((a) => !options?.status || a.status === options.status)
+          .applications.filter(
+            (a) => !options?.status || a.status === options.status,
+          )
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-    return options?.includeEvents ? items : items.map(({ events: _, ...rest }) => ({ ...rest, events: [] }));
+    return options?.includeEvents
+      ? items
+      : items.map(({ events: _, ...rest }) => ({ ...rest, events: [] }));
   }
 
   async getById(id: number): Promise<JobApplicationDto | null> {
     await this.ready();
-    if (!this.db) return this.readJson().applications.find((a) => a.id === id) || null;
-    const [row] = await this.db.select().from(jobApplications).where(eq(jobApplications.id, id)).limit(1);
+    if (!this.db)
+      return this.readJson().applications.find((a) => a.id === id) || null;
+    const [row] = await this.db
+      .select()
+      .from(jobApplications)
+      .where(eq(jobApplications.id, id))
+      .limit(1);
     return row ? this.mapRow(row) : null;
   }
 
-  async findExisting(criteria: { sentJobId?: number; url?: string }): Promise<JobApplicationDto | null> {
+  async findExisting(criteria: {
+    sentJobId?: number;
+    url?: string;
+  }): Promise<JobApplicationDto | null> {
     const cleanUrl = criteria.url?.trim();
     const all = await this.list({ includeEvents: true });
-    return all.find((a) => (criteria.sentJobId && a.sentJobId === criteria.sentJobId) || (cleanUrl && a.url === cleanUrl)) || null;
+    return (
+      all.find(
+        (a) =>
+          (criteria.sentJobId && a.sentJobId === criteria.sentJobId) ||
+          (cleanUrl && a.url === cleanUrl),
+      ) || null
+    );
   }
 
-  async create(input: CreateApplicationInput & { title: string }): Promise<JobApplicationDto> {
+  async create(
+    input: CreateApplicationInput & { title: string },
+  ): Promise<JobApplicationDto> {
     await this.ready();
     const now = new Date();
     const nowIso = now.toISOString();
@@ -179,7 +231,10 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
     return this.mapRow(row);
   }
 
-  async update(id: number, patch: UpdateApplicationInput): Promise<JobApplicationDto | null> {
+  async update(
+    id: number,
+    patch: UpdateApplicationInput,
+  ): Promise<JobApplicationDto | null> {
     const existing = await this.getById(id);
     if (!existing) return null;
 
@@ -195,7 +250,11 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
         fromStatus: existing.status,
         toStatus: nextStatus,
         source: patch.source || 'manual',
-        summary: patch.summary || (statusChanged ? `Status alterado de "${existing.status}" para "${nextStatus}".` : 'Informações atualizadas.'),
+        summary:
+          patch.summary ||
+          (statusChanged
+            ? `Status alterado de "${existing.status}" para "${nextStatus}".`
+            : 'Informações atualizadas.'),
         emailMessageId: patch.emailMessageId ?? null,
         createdAt: nowIso,
       });
@@ -206,11 +265,15 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
       title: patch.title ?? existing.title,
       company: patch.company ?? existing.company,
       url: patch.url ?? existing.url,
-      location: patch.location !== undefined ? patch.location : existing.location,
-      description: patch.description !== undefined ? patch.description : existing.description,
+      location:
+        patch.location !== undefined ? patch.location : existing.location,
+      description:
+        patch.description !== undefined
+          ? patch.description
+          : existing.description,
       notes: patch.notes !== undefined ? patch.notes : existing.notes,
       status: nextStatus,
-      appliedAt: stampApplied ? nowIso : existing.appliedAt ?? null,
+      appliedAt: stampApplied ? nowIso : (existing.appliedAt ?? null),
       updatedAt: nowIso,
       events,
     };
@@ -252,27 +315,42 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
         return store.applications.length !== before;
       });
     }
-    const deleted = await this.db.delete(jobApplications).where(eq(jobApplications.id, id)).returning({ id: jobApplications.id });
+    const deleted = await this.db
+      .delete(jobApplications)
+      .where(eq(jobApplications.id, id))
+      .returning({ id: jobApplications.id });
     return deleted.length > 0;
   }
 
   async hasProcessedEmailMessageId(messageId: string): Promise<boolean> {
     if (!messageId.trim()) return false;
     const all = await this.list({ includeEvents: true });
-    return all.some((app) => app.events.some((ev) => ev.emailMessageId === messageId));
+    return all.some((app) =>
+      app.events.some((ev) => ev.emailMessageId === messageId),
+    );
   }
 
   async getSummary(): Promise<ApplicationsSummaryDto> {
     const all = await this.list();
-    const byStatus = Object.fromEntries(APPLICATION_STATUSES.map((s) => [s, 0])) as Record<ApplicationStatus, number>;
-    for (const app of all) byStatus[app.status] = (byStatus[app.status] ?? 0) + 1;
-    return { total: all.length, byStatus, storageBackend: this.getStorageBackend() };
+    const byStatus = Object.fromEntries(
+      APPLICATION_STATUSES.map((s) => [s, 0]),
+    ) as Record<ApplicationStatus, number>;
+    for (const app of all)
+      byStatus[app.status] = (byStatus[app.status] ?? 0) + 1;
+    return {
+      total: all.length,
+      byStatus,
+      storageBackend: this.getStorageBackend(),
+    };
   }
 
   async getEmailCursor(account: string): Promise<number> {
     await this.ready();
     if (!this.db || !this.pool) return this.readJson().lastEmailUid || 0;
-    const res = await this.pool.query<{ val: string }>('SELECT val FROM lioapply_kv WHERE key = $1', [`imap_uid:${account}`]);
+    const res = await this.pool.query<{ val: string }>(
+      'SELECT val FROM lioapply_kv WHERE key = $1',
+      [`imap_uid:${account}`],
+    );
     return Number(res.rows[0]?.val || 0) || 0;
   }
 
@@ -296,11 +374,15 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
     try {
       const file = this.getJsonPath();
       if (!fs.existsSync(file)) return { nextId: 1, applications: [] };
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<ApplicationJsonStore>;
+      const parsed = JSON.parse(
+        fs.readFileSync(file, 'utf-8'),
+      ) as Partial<ApplicationJsonStore>;
       return {
         nextId: parsed.nextId || 1,
         lastEmailUid: parsed.lastEmailUid || 0,
-        applications: Array.isArray(parsed.applications) ? parsed.applications : [],
+        applications: Array.isArray(parsed.applications)
+          ? parsed.applications
+          : [],
       };
     } catch {
       return { nextId: 1, applications: [] };

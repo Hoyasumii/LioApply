@@ -1,13 +1,31 @@
 import { Injectable } from '@nestjs/common';
-import { BaseCvData, CvEducationItem, CvExperienceItem, CvLanguageItem, CvProjectItem, CvSectionTitles, CvTailoredPatchDto, CvTechnologies, SupportedCvLanguage } from '../../interfaces/cv/cv.interface';
-import { SECTION_TITLES_BY_LANG, TECH_LABELS_BY_LANG } from './prompts/cv-ats.prompt';
+import {
+  BaseCvData,
+  CvEducationItem,
+  CvExperienceItem,
+  CvLanguageItem,
+  CvProjectItem,
+  CvSectionTitles,
+  CvTailoredPatchDto,
+  CvTechnologies,
+  SupportedCvLanguage,
+} from '../../interfaces/cv/cv.interface';
+import {
+  SECTION_TITLES_BY_LANG,
+  TECH_LABELS_BY_LANG,
+} from './prompts/cv-ats.prompt';
 import { nonEmpty } from '../../utils/text';
 import { nonEmptyArr, pickNonEmptyRecord } from '../../utils/collections';
-import { escapeTypst as escapeTypstText, escapeTypstStringLiteral as escapeTypstLiteral } from '../../utils/typst';
+import {
+  escapeTypst as escapeTypstText,
+  escapeTypstStringLiteral as escapeTypstLiteral,
+} from '../../utils/typst';
 
 const DEFAULT_SECTION_TITLES: CvSectionTitles = SECTION_TITLES_BY_LANG.pt;
 
-const TECH_LABELS = Object.entries(TECH_LABELS_BY_LANG.pt) as Array<[keyof CvTechnologies, string]>;
+const TECH_LABELS = Object.entries(TECH_LABELS_BY_LANG.pt) as Array<
+  [keyof CvTechnologies, string]
+>;
 
 const TYPST_LAYOUT = `#set page(paper: "a4", margin: (top: 1.5cm, bottom: 1.5cm, left: 1.6cm, right: 1.6cm))
 #set text(font: ("Liberation Serif", "DejaVu Serif", "Linux Libertine", "Times New Roman"), size: 10pt, fill: rgb("#000000"))
@@ -59,7 +77,10 @@ export class TypstTemplateService {
       contact: { ...baseCv.contact },
       education: nonEmptyArr(patch.education, baseCv.education),
       languages: nonEmptyArr(patch.languages, baseCv.languages),
-      certifications: nonEmptyArr(patch.certifications, baseCv.certifications || []),
+      certifications: nonEmptyArr(
+        patch.certifications,
+        baseCv.certifications || [],
+      ),
       headline: nonEmpty(patch.headline, baseCv.headline),
       summary: nonEmpty(patch.summary, baseCv.summary)!,
       experience: nonEmptyArr(patch.experience, baseCv.experience),
@@ -71,32 +92,61 @@ export class TypstTemplateService {
       techLabels: {
         ...langTechLabels,
         ...(keepBaseLabels ? baseCv.techLabels : undefined),
-        ...pickNonEmptyRecord(patch.techLabels, keepBaseLabels ? undefined : PT_UNTRANSLATED_LABELS),
+        ...pickNonEmptyRecord(
+          patch.techLabels,
+          keepBaseLabels ? undefined : PT_UNTRANSLATED_LABELS,
+        ),
       },
       sectionTitles: {
         ...langTitles,
         ...(keepBaseLabels ? baseCv.sectionTitles : undefined),
-        ...pickNonEmptyRecord(patch.sectionTitles, keepBaseLabels ? undefined : PT_UNTRANSLATED_LABELS),
+        ...pickNonEmptyRecord(
+          patch.sectionTitles,
+          keepBaseLabels ? undefined : PT_UNTRANSLATED_LABELS,
+        ),
       },
     };
   }
 
   renderTypstDocument(
     cvData: BaseCvData,
-    jobMetadata?: { title?: string; company?: string; language?: SupportedCvLanguage },
+    jobMetadata?: {
+      title?: string;
+      company?: string;
+      language?: SupportedCvLanguage;
+    },
   ): string {
-    const fallbackTitles = jobMetadata?.language ? SECTION_TITLES_BY_LANG[jobMetadata.language] : DEFAULT_SECTION_TITLES;
-    const titles: CvSectionTitles = { ...fallbackTitles, ...cvData.sectionTitles };
-    const docSuffix = jobMetadata?.language === 'en' ? 'Resume' : jobMetadata?.language === 'es' ? 'Currículum' : 'Currículo';
-    const docTitle = jobMetadata?.title ? `${cvData.name} - ${jobMetadata.title}` : `${cvData.name} - ${docSuffix}`;
+    const fallbackTitles = jobMetadata?.language
+      ? SECTION_TITLES_BY_LANG[jobMetadata.language]
+      : DEFAULT_SECTION_TITLES;
+    const titles: CvSectionTitles = {
+      ...fallbackTitles,
+      ...cvData.sectionTitles,
+    };
+    const docSuffix =
+      jobMetadata?.language === 'en'
+        ? 'Resume'
+        : jobMetadata?.language === 'es'
+          ? 'Currículum'
+          : 'Currículo';
+    const docTitle = jobMetadata?.title
+      ? `${cvData.name} - ${jobMetadata.title}`
+      : `${cvData.name} - ${docSuffix}`;
 
     const contactParts: string[] = [];
     if (cvData.contact?.email) {
       const emailUrl = `mailto:${this.escapeTypstStringLiteral(cvData.contact.email)}`;
-      contactParts.push(`#underline[#link("${emailUrl}")[${this.escapeTypst(cvData.contact.email)}]]`);
+      contactParts.push(
+        `#underline[#link("${emailUrl}")[${this.escapeTypst(cvData.contact.email)}]]`,
+      );
     }
-    if (cvData.contact?.phone) contactParts.push(this.escapeTypst(cvData.contact.phone));
-    for (const url of [cvData.contact?.linkedin, cvData.contact?.github, cvData.contact?.website]) {
+    if (cvData.contact?.phone)
+      contactParts.push(this.escapeTypst(cvData.contact.phone));
+    for (const url of [
+      cvData.contact?.linkedin,
+      cvData.contact?.github,
+      cvData.contact?.website,
+    ]) {
       if (url) contactParts.push(this.formatContactLink(url));
     }
 
@@ -107,21 +157,38 @@ export class TypstTemplateService {
     const section = (title: string | undefined, body: string) =>
       `#section-header("${this.escapeTypstStringLiteral(title)}")\n${body}`;
 
-    return [
-      `#set document(title: "${this.escapeTypstStringLiteral(docTitle)}", author: "${this.escapeTypstStringLiteral(cvData.name)}")`,
-      TYPST_LAYOUT,
-      `#align(center)[\n  #text(size: 22pt, weight: "bold")[${this.escapeTypst(cvData.name)}]${headlineLine}\n  #v(-3pt)\n  #text(size: 9.5pt)[${contactParts.join(' | ')}]\n]\n#v(2pt)`,
-      section(titles.summary, this.escapeTypst(cvData.summary)),
-      section(titles.experience, this.renderExperience(cvData.experience || [])),
-      section(titles.projects, this.renderProjects(cvData.projects || [])),
-      section(titles.education, this.renderEducation(cvData.education || [])),
-      section(titles.technologies, this.renderTechnologies(cvData.technologies || {}, cvData.techLabels)),
-      section(titles.languages, this.renderCertificationsAndLanguages(cvData.certifications || [], cvData.languages || [])),
-    ].join('\n\n') + '\n';
+    return (
+      [
+        `#set document(title: "${this.escapeTypstStringLiteral(docTitle)}", author: "${this.escapeTypstStringLiteral(cvData.name)}")`,
+        TYPST_LAYOUT,
+        `#align(center)[\n  #text(size: 22pt, weight: "bold")[${this.escapeTypst(cvData.name)}]${headlineLine}\n  #v(-3pt)\n  #text(size: 9.5pt)[${contactParts.join(' | ')}]\n]\n#v(2pt)`,
+        section(titles.summary, this.escapeTypst(cvData.summary)),
+        section(
+          titles.experience,
+          this.renderExperience(cvData.experience || []),
+        ),
+        section(titles.projects, this.renderProjects(cvData.projects || [])),
+        section(titles.education, this.renderEducation(cvData.education || [])),
+        section(
+          titles.technologies,
+          this.renderTechnologies(cvData.technologies || {}, cvData.techLabels),
+        ),
+        section(
+          titles.languages,
+          this.renderCertificationsAndLanguages(
+            cvData.certifications || [],
+            cvData.languages || [],
+          ),
+        ),
+      ].join('\n\n') + '\n'
+    );
   }
 
   private renderBullets(items?: string[]): string {
-    return (items || []).filter(Boolean).map((b) => `- ${this.escapeTypst(b)}`).join('\n');
+    return (items || [])
+      .filter(Boolean)
+      .map((b) => `- ${this.escapeTypst(b)}`)
+      .join('\n');
   }
 
   private renderExperience(items: CvExperienceItem[]): string {
@@ -140,7 +207,9 @@ export class TypstTemplateService {
         if (proj.techStack) {
           titlePart += ` | _${this.escapeTypst(proj.techStack)}_`;
         } else if (proj.link) {
-          const href = proj.link.startsWith('http') ? proj.link : `https://${proj.link}`;
+          const href = proj.link.startsWith('http')
+            ? proj.link
+            : `https://${proj.link}`;
           titlePart += ` | #link("${this.escapeTypstStringLiteral(href)}")[GitHub]`;
         }
         return `#twocol([${titlePart}], [${this.escapeTypst(proj.dates)}])\n#v(-2pt)\n${this.renderBullets(proj.description)}\n#v(3pt)`;
@@ -168,11 +237,17 @@ export class TypstTemplateService {
     customLabels?: Partial<Record<keyof CvTechnologies, string>>,
   ): string {
     return TECH_LABELS.filter(([key]) => Boolean(tech[key]))
-      .map(([key, defaultLabel]) => `*${this.escapeTypst(customLabels?.[key] || defaultLabel)}:* ${this.escapeTypst(tech[key])}`)
+      .map(
+        ([key, defaultLabel]) =>
+          `*${this.escapeTypst(customLabels?.[key] || defaultLabel)}:* ${this.escapeTypst(tech[key])}`,
+      )
       .join(' \\\n');
   }
 
-  private renderCertificationsAndLanguages(certifications: string[], items: CvLanguageItem[]): string {
+  private renderCertificationsAndLanguages(
+    certifications: string[],
+    items: CvLanguageItem[],
+  ): string {
     const lines = certifications.map((cert) => {
       const [head, ...rest] = cert.split('–');
       return rest.length > 0
@@ -181,7 +256,14 @@ export class TypstTemplateService {
     });
 
     if (items.length > 0) {
-      lines.push(items.map((l) => `*${this.escapeTypst(l.language)}:* ${this.escapeTypst(l.level)}`).join(' | '));
+      lines.push(
+        items
+          .map(
+            (l) =>
+              `*${this.escapeTypst(l.language)}:* ${this.escapeTypst(l.level)}`,
+          )
+          .join(' | '),
+      );
     }
     return lines.join(' \\\n');
   }

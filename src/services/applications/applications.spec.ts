@@ -17,7 +17,10 @@ import {
 } from '../../utils/imap';
 import { WhatsappService } from '../whatsapp-service/whatsapp-service.service';
 import { ApplicationTrackingService } from './application-tracking.service';
-import { classifyRecruitmentEmail, EmailSyncService } from './email-sync.service';
+import {
+  classifyRecruitmentEmail,
+  EmailSyncService,
+} from './email-sync.service';
 
 describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
   const originalEnv = { ...process.env };
@@ -98,19 +101,30 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
 
       // 5. Delete + 404 verification
       await service.deleteApplication(2);
-      await expect(service.getApplication(2)).rejects.toThrow(NotFoundException);
+      await expect(service.getApplication(2)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('validates CreateApplicationDto and UpdateApplicationDto at runtime', () => {
-      expect(() => CreateApplicationDto.validate({})).toThrow(BadRequestException);
-      expect(() => CreateApplicationDto.validate({ title: 'Dev', status: 'invalid' })).toThrow(
+      expect(() => CreateApplicationDto.validate({})).toThrow(
         BadRequestException,
       );
-      const valid = CreateApplicationDto.validate({ title: '  Full Stack  ', status: 'applied' });
+      expect(() =>
+        CreateApplicationDto.validate({ title: 'Dev', status: 'invalid' }),
+      ).toThrow(BadRequestException);
+      const valid = CreateApplicationDto.validate({
+        title: '  Full Stack  ',
+        status: 'applied',
+      });
       expect(valid.title).toBe('Full Stack');
 
-      expect(() => UpdateApplicationDto.validate({ status: 'bogus' })).toThrow(BadRequestException);
-      expect(UpdateApplicationDto.validate({ status: 'offer', notes: 'OK' }).status).toBe('offer');
+      expect(() => UpdateApplicationDto.validate({ status: 'bogus' })).toThrow(
+        BadRequestException,
+      );
+      expect(
+        UpdateApplicationDto.validate({ status: 'offer', notes: 'OK' }).status,
+      ).toBe('offer');
     });
   });
 
@@ -127,7 +141,11 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       expect(html).toContain('tableView');
 
       const created = await controller.createApplication(
-        CreateApplicationDto.validate({ title: 'Frontend React', company: 'Nubank', status: 'applied' }),
+        CreateApplicationDto.validate({
+          title: 'Frontend React',
+          company: 'Nubank',
+          status: 'applied',
+        }),
       );
       expect(created.id).toBe(1);
 
@@ -162,11 +180,16 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
     });
 
     it('decodes RFC 2047 headers, quoted-printable HTML, and IMAP UID FETCH responses', () => {
-      const encodedSubject = '=?UTF-8?B?UHJvY2Vzc28gU2VsZXRpdm8g4oCTIEVudHJldmlzdGE=?=';
-      expect(decodeMimeHeader(encodedSubject)).toBe('Processo Seletivo – Entrevista');
+      const encodedSubject =
+        '=?UTF-8?B?UHJvY2Vzc28gU2VsZXRpdm8g4oCTIEVudHJldmlzdGE=?=';
+      expect(decodeMimeHeader(encodedSubject)).toBe(
+        'Processo Seletivo – Entrevista',
+      );
 
       const mimeHtml = `Content-Type: text/html; charset="UTF-8"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p>Ol=C3=A1! Queremos <b>agendar uma entrevista</b> com voc=C3=AA.</p>`;
-      expect(extractPlainTextFromMimeBody(mimeHtml)).toBe('Olá! Queremos agendar uma entrevista com você.');
+      expect(extractPlainTextFromMimeBody(mimeHtml)).toBe(
+        'Olá! Queremos agendar uma entrevista com você.',
+      );
 
       const headerBlock =
         'From: Talent <talent@acme.com>\r\nSubject: Convite para entrevista - Acme\r\nMessage-ID: <msg-101@acme.com>\r\n\r\n';
@@ -198,11 +221,9 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       const repo = new ApplicationRepository(storageFile);
       const tracking = new ApplicationTrackingService(repo);
       const sendMessage = jest.fn().mockResolvedValue({});
-      const emailSync = new EmailSyncService(
-        repo,
-        tracking,
-        { sendMessage } as unknown as WhatsappService,
-      );
+      const emailSync = new EmailSyncService(repo, tracking, {
+        sendMessage,
+      } as unknown as WhatsappService);
 
       const acmeApp = await tracking.trackApplication({
         title: 'Full Stack Engineer',
@@ -221,14 +242,16 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
           messageId: '<invite-1@greenhouse.io>',
           from: 'Acme Recruiting <no-reply@greenhouse.io>',
           subject: 'Convite para entrevista — Acme',
-          bodyExcerpt: 'Olá! Queremos agendar uma entrevista com o time de engenharia da Acme.',
+          bodyExcerpt:
+            'Olá! Queremos agendar uma entrevista com o time de engenharia da Acme.',
         },
         {
           uid: 11,
           messageId: '<reject-2@lever.co>',
           from: 'BetaCorp Talent <no-reply@hire.lever.co>',
           subject: 'Update on your BetaCorp application',
-          bodyExcerpt: 'Thank you for interviewing with BetaCorp. Unfortunately, we decided not to proceed.',
+          bodyExcerpt:
+            'Thank you for interviewing with BetaCorp. Unfortunately, we decided not to proceed.',
         },
         {
           uid: 12,
@@ -239,14 +262,18 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
         },
       ];
 
-      expect(classifyRecruitmentEmail(mockEmails[0], [acmeApp]).newStatus).toBe('interview');
+      expect(classifyRecruitmentEmail(mockEmails[0], [acmeApp]).newStatus).toBe(
+        'interview',
+      );
 
       // First sync applies 2 updates, advances UID cursor to 12, and sends 1 batch WhatsApp message
       const fetchCalls: number[] = [];
-      const firstRun = await emailSync.syncInbox(async (_cfg, _max, afterUid = 0) => {
-        fetchCalls.push(afterUid);
-        return mockEmails.filter((e) => e.uid > afterUid);
-      });
+      const firstRun = await emailSync.syncInbox(
+        async (_cfg, _max, afterUid = 0) => {
+          fetchCalls.push(afterUid);
+          return mockEmails.filter((e) => e.uid > afterUid);
+        },
+      );
       expect(firstRun.scannedEmails).toBe(3);
       expect(firstRun.updatesApplied).toHaveLength(2);
       expect(sendMessage).toHaveBeenCalledTimes(1);
@@ -257,10 +284,12 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       expect(updatedBeta.status).toBe('rejected');
 
       // Second sync passes afterUid=12 cursor so 0 old emails are re-fetched
-      const secondRun = await emailSync.syncInbox(async (_cfg, _max, afterUid = 0) => {
-        fetchCalls.push(afterUid);
-        return mockEmails.filter((e) => e.uid > afterUid);
-      });
+      const secondRun = await emailSync.syncInbox(
+        async (_cfg, _max, afterUid = 0) => {
+          fetchCalls.push(afterUid);
+          return mockEmails.filter((e) => e.uid > afterUid);
+        },
+      );
       expect(fetchCalls).toEqual([0, 12]);
       expect(secondRun.scannedEmails).toBe(0);
       expect(secondRun.updatesApplied).toHaveLength(0);
@@ -276,7 +305,12 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       const sendMessage = jest.fn().mockResolvedValue({});
       const mockHistory = {
         getRecentJobs: jest.fn().mockResolvedValue([
-          { id: 77, title: 'AI Engineer Pleno', company: 'Vercel', url: 'https://vercel.com/jobs/77' },
+          {
+            id: 77,
+            title: 'AI Engineer Pleno',
+            company: 'Vercel',
+            url: 'https://vercel.com/jobs/77',
+          },
         ]),
         getJobById: jest.fn().mockResolvedValue({
           id: 77,
@@ -285,7 +319,10 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
           url: 'https://vercel.com/jobs/77',
         }),
       } as unknown as JobHistoryRepository;
-      const trackingWithHistory = new ApplicationTrackingService(repo, mockHistory);
+      const trackingWithHistory = new ApplicationTrackingService(
+        repo,
+        mockHistory,
+      );
 
       const chatCompletion = jest.fn().mockResolvedValue(
         JSON.stringify({
@@ -315,7 +352,12 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
         id: 'groq',
         supportsChat: true,
         isConfigured: () => true,
-        resolveChatConfig: () => ({ providerLabel: 'Groq', model: 'test', apiKey: 'k', baseUrl: 'u' }),
+        resolveChatConfig: () => ({
+          providerLabel: 'Groq',
+          model: 'test',
+          apiKey: 'k',
+          baseUrl: 'u',
+        }),
         chatCompletion,
       };
 
@@ -340,7 +382,8 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
           messageId: '<linear-chat@linear.app>',
           from: 'Sarah (Linear Talent) <sarah@linear.app>',
           subject: 'Your profile & Linear',
-          bodyExcerpt: 'Oi! Curtimos muito seu perfil na vaga Full Stack, tem 30 min quinta às 15h?',
+          bodyExcerpt:
+            'Oi! Curtimos muito seu perfil na vaga Full Stack, tem 30 min quinta às 15h?',
         },
         {
           uid: 203,
@@ -355,19 +398,27 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       const res = await emailSync.syncInbox(async () => inbox);
       expect(chatCompletion).toHaveBeenCalledTimes(1);
       // Bank invoice (uid 203) was dropped by zero-cost pre-filter before hitting LLM
-      expect(chatCompletion.mock.calls[0][0][1].content).not.toContain('fatura fechou');
+      expect(chatCompletion.mock.calls[0][0][1].content).not.toContain(
+        'fatura fechou',
+      );
       expect(res.updatesApplied).toHaveLength(2);
 
       const { applications } = await tracking.listApplications();
       expect(applications).toHaveLength(2);
       expect(applications).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ company: 'Vercel', sentJobId: 77, status: 'applied' }),
+          expect.objectContaining({
+            company: 'Vercel',
+            sentJobId: 77,
+            status: 'applied',
+          }),
           expect.objectContaining({ company: 'Linear', status: 'interview' }),
         ]),
       );
       expect(sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ text: expect.stringContaining('auto-registrada') }),
+        expect.objectContaining({
+          text: expect.stringContaining('auto-registrada'),
+        }),
       );
     });
   });

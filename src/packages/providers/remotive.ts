@@ -1,19 +1,24 @@
 import * as cheerio from 'cheerio';
-import { ILocationOption, IProviderConfig, RemotiveJobItem } from '../../interfaces/isearch/isearch.interface';
+import {
+  ILocationOption,
+  IProviderConfig,
+  RemotiveJobItem,
+} from '../../interfaces/isearch/isearch.interface';
 import { ScrapedPost } from '../../interfaces/ScrapedPost/iscrapedpost.interface';
 import { mergeProviderOverrides } from '../../utils/provider';
 import { collapseSpaces } from '../../utils/text';
 
 export type { RemotiveJobItem };
 
-const NON_TECH_CATEGORY_RE = /\b(marketing|sales|customer service|writing|finance|legal|hr|human resources|medical)\b/i;
+const NON_TECH_CATEGORY_RE =
+  /\b(marketing|sales|customer service|writing|finance|legal|hr|human resources|medical)\b/i;
 
 export function parseRemotiveJobsPayload(
   payload: unknown,
   locationLabel?: string,
 ): ScrapedPost[] {
   const jobs = Array.isArray((payload as { jobs?: unknown })?.jobs)
-    ? ((payload as { jobs: RemotiveJobItem[] }).jobs)
+    ? (payload as { jobs: RemotiveJobItem[] }).jobs
     : [];
 
   return jobs.flatMap((job) => {
@@ -23,8 +28,11 @@ export function parseRemotiveJobsPayload(
     if (job.category && NON_TECH_CATEGORY_RE.test(job.category)) return [];
 
     const company = job.company_name?.trim() || 'Empresa não informada';
-    const plainDesc = job.description ? collapseSpaces(cheerio.load(job.description).text()).slice(0, 1200) : '';
-    const loc = job.candidate_required_location?.trim() || locationLabel || 'Remoto';
+    const plainDesc = job.description
+      ? collapseSpaces(cheerio.load(job.description).text()).slice(0, 1200)
+      : '';
+    const loc =
+      job.candidate_required_location?.trim() || locationLabel || 'Remoto';
 
     return [
       {
@@ -43,7 +51,8 @@ export function parseRemotiveJobsPayload(
 
 export const remotiveProvider: IProviderConfig = {
   name: 'remotive',
-  supportsLocation: (location?: ILocationOption) => Boolean(location?.workplaceTypes?.includes('remote')),
+  supportsLocation: (location?: ILocationOption) =>
+    Boolean(location?.workplaceTypes?.includes('remote')),
   buildSearchUrl: (query: string) =>
     `https://remotive.com/api/remote-jobs?category=software-dev&search=${encodeURIComponent(query.trim())}&limit=25`,
   selectors: {
@@ -54,10 +63,16 @@ export const remotiveProvider: IProviderConfig = {
     waitSelector: 'body',
     baseUrl: 'https://remotive.com',
   },
-  fetchJobs: async (query: string, location?: ILocationOption): Promise<ScrapedPost[]> => {
+  fetchJobs: async (
+    query: string,
+    location?: ILocationOption,
+  ): Promise<ScrapedPost[]> => {
     const url = remotiveProvider.buildSearchUrl(query, location);
     const res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': 'LioApply-JobBot/0.2' },
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'LioApply-JobBot/0.2',
+      },
       signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) throw new Error(`Remotive API HTTP ${res.status}`);
@@ -65,7 +80,9 @@ export const remotiveProvider: IProviderConfig = {
   },
 };
 
-export function remotive(overrides?: Partial<IProviderConfig>): IProviderConfig {
+export function remotive(
+  overrides?: Partial<IProviderConfig>,
+): IProviderConfig {
   return mergeProviderOverrides(remotiveProvider, overrides);
 }
 

@@ -5,9 +5,15 @@ export function buildFriendlyProviderExhaustedMessage(
   attemptedProviders: string[],
   lastError?: string,
 ): string {
-  const taskLabel = scope === 'cv' ? 'adaptação do seu currículo' : 'classificação das vagas';
-  const providersLabel = attemptedProviders.length > 0 ? attemptedProviders.join(' → ') : 'nenhum provider ativo';
-  const detail = lastError ? `\n🔍 *Último erro:* ${lastError.slice(0, 180)}` : '';
+  const taskLabel =
+    scope === 'cv' ? 'adaptação do seu currículo' : 'classificação das vagas';
+  const providersLabel =
+    attemptedProviders.length > 0
+      ? attemptedProviders.join(' → ')
+      : 'nenhum provider ativo';
+  const detail = lastError
+    ? `\n🔍 *Último erro:* ${lastError.slice(0, 180)}`
+    : '';
 
   return [
     `⚠️ *Limite de IA atingido no LioApply*`,
@@ -21,9 +27,19 @@ export class AllProvidersExhaustedError extends Error {
   readonly attemptedProviders: string[];
   readonly errors: string[];
 
-  constructor(scope: FallbackScope, attemptedProviders: string[], errors: string[]) {
+  constructor(
+    scope: FallbackScope,
+    attemptedProviders: string[],
+    errors: string[],
+  ) {
     const lastError = errors[errors.length - 1];
-    super(buildFriendlyProviderExhaustedMessage(scope, attemptedProviders, lastError));
+    super(
+      buildFriendlyProviderExhaustedMessage(
+        scope,
+        attemptedProviders,
+        lastError,
+      ),
+    );
     this.name = 'AllProvidersExhaustedError';
     this.scope = scope;
     this.attemptedProviders = attemptedProviders;

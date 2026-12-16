@@ -1,5 +1,21 @@
-import { BadRequestException, Body, Controller, Delete, Get, Header, Param, Patch, Post, Query, UseGuards, UsePipes } from '@nestjs/common';
-import { CreateApplicationDto, UpdateApplicationDto } from '../interfaces/applications/application.interface';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+  UsePipes,
+} from '@nestjs/common';
+import {
+  CreateApplicationDto,
+  UpdateApplicationDto,
+} from '../interfaces/applications/application.interface';
 import { renderApplicationBoardHtml } from '../services/applications/application-board.view';
 import { ApplicationTrackingService } from '../services/applications/application-tracking.service';
 import { EmailSyncService } from '../services/applications/email-sync.service';
@@ -7,7 +23,10 @@ import { ApiKeyAuthGuard, HttpValidationPipe } from '../utils/http-security';
 
 const parseId = (raw: string): number => {
   const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('Parâmetro :id deve ser um inteiro positivo.');
+  if (!Number.isInteger(id) || id <= 0)
+    throw new BadRequestException(
+      'Parâmetro :id deve ser um inteiro positivo.',
+    );
   return id;
 };
 
@@ -27,7 +46,10 @@ export class ApplicationsController {
 
   @Get('applications')
   @UseGuards(ApiKeyAuthGuard)
-  listApplications(@Query('status') status?: string, @Query('includeEvents') includeEvents?: string) {
+  listApplications(
+    @Query('status') status?: string,
+    @Query('includeEvents') includeEvents?: string,
+  ) {
     return this.tracking.listApplications({
       status: status?.trim() || undefined,
       includeEvents: includeEvents === 'true' || includeEvents === '1',
@@ -48,8 +70,14 @@ export class ApplicationsController {
 
   @Patch('applications/:id')
   @UseGuards(ApiKeyAuthGuard)
-  updateApplication(@Param('id') id: string, @Body() body: UpdateApplicationDto) {
-    return this.tracking.updateApplication(parseId(id), { ...body, source: 'manual' });
+  updateApplication(
+    @Param('id') id: string,
+    @Body() body: UpdateApplicationDto,
+  ) {
+    return this.tracking.updateApplication(parseId(id), {
+      ...body,
+      source: 'manual',
+    });
   }
 
   @Delete('applications/:id')

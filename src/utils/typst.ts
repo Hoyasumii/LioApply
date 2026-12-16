@@ -12,6 +12,14 @@ export function escapeTypst(value: string | undefined | null): string {
 }
 
 /** Escapes a value to be embedded inside a Typst double-quoted string literal. */
-export function escapeTypstStringLiteral(value: string | undefined | null): string {
-  return value ? String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ').trim() : '';
+export function escapeTypstStringLiteral(
+  value: string | undefined | null,
+): string {
+  return value
+    ? String(value)
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\n/g, ' ')
+        .trim()
+    : '';
 }

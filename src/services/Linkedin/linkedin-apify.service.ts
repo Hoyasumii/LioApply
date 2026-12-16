@@ -11,7 +11,9 @@ export class LinkedinApifyService {
       throw new Error('APIFY_URL não configurada no ambiente.');
     }
     try {
-      this.logger.log(`Executando Apify Actor em modo síncrono. Aguardando resultados de ${query.length} queries...`);
+      this.logger.log(
+        `Executando Apify Actor em modo síncrono. Aguardando resultados de ${query.length} queries...`,
+      );
       const res = await fetch(apifyUrl, {
         method: 'POST',
         signal: AbortSignal.timeout(120000),
@@ -29,7 +31,9 @@ export class LinkedinApifyService {
       });
 
       if (!res.ok) {
-        this.logger.error(`Erro no Apify API (${res.status}): ${await res.text()}`);
+        this.logger.error(
+          `Erro no Apify API (${res.status}): ${await res.text()}`,
+        );
         throw new Error(`Apify error: ${res.statusText}`);
       }
 
@@ -43,7 +47,10 @@ export class LinkedinApifyService {
           }))
         : [];
     } catch (error: any) {
-      this.logger.error(`Erro ao buscar posts do LinkedIn: ${error.message}`, error.stack);
+      this.logger.error(
+        `Erro ao buscar posts do LinkedIn: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }

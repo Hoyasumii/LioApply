@@ -1,5 +1,9 @@
 import * as cheerio from 'cheerio';
-import { ILocationOption, IProviderConfig, RssFeedProviderOptions } from '../../interfaces/isearch/isearch.interface';
+import {
+  ILocationOption,
+  IProviderConfig,
+  RssFeedProviderOptions,
+} from '../../interfaces/isearch/isearch.interface';
 import { ScrapedPost } from '../../interfaces/ScrapedPost/iscrapedpost.interface';
 import { mergeProviderOverrides } from '../../utils/provider';
 import { collapseSpaces } from '../../utils/text';
@@ -26,18 +30,30 @@ export function parseRssFeedXml(
       $(el).find('guid').first().text().trim() ||
       '';
     const rawDesc =
-      $(el).find('description, summary, content, content\\:encoded').first().text().trim() || '';
+      $(el)
+        .find('description, summary, content, content\\:encoded')
+        .first()
+        .text()
+        .trim() || '';
 
     if (!rawTitle || !link) return;
 
-    const plainDesc = rawDesc ? collapseSpaces(cheerio.load(rawDesc).text()).slice(0, 1200) : '';
+    const plainDesc = rawDesc
+      ? collapseSpaces(cheerio.load(rawDesc).text()).slice(0, 1200)
+      : '';
     const searchable = `${rawTitle} ${plainDesc}`.toLowerCase();
-    if (queryTerms.length > 0 && !queryTerms.some((term) => searchable.includes(term))) {
+    if (
+      queryTerms.length > 0 &&
+      !queryTerms.some((term) => searchable.includes(term))
+    ) {
       return;
     }
 
     const colonSplit = rawTitle.match(/^([^:]{2,45}):\s+(.+)$/);
-    const company = colonSplit?.[1]?.trim() || options?.defaultCompany || 'Empresa não informada';
+    const company =
+      colonSplit?.[1]?.trim() ||
+      options?.defaultCompany ||
+      'Empresa não informada';
     const title = colonSplit?.[2]?.trim() || rawTitle;
 
     posts.push({
@@ -60,7 +76,9 @@ export function rssFeed(options: RssFeedProviderOptions): IProviderConfig {
   return {
     name: providerName,
     supportsLocation:
-      options.supportsLocation || ((location?: ILocationOption) => Boolean(location?.workplaceTypes?.includes('remote'))),
+      options.supportsLocation ||
+      ((location?: ILocationOption) =>
+        Boolean(location?.workplaceTypes?.includes('remote'))),
     buildSearchUrl: options.buildFeedUrl,
     selectors: {
       container: 'item, entry',
@@ -70,13 +88,20 @@ export function rssFeed(options: RssFeedProviderOptions): IProviderConfig {
       waitSelector: 'rss, feed',
       baseUrl: '',
     },
-    fetchJobs: async (query: string, location?: ILocationOption): Promise<ScrapedPost[]> => {
+    fetchJobs: async (
+      query: string,
+      location?: ILocationOption,
+    ): Promise<ScrapedPost[]> => {
       const url = options.buildFeedUrl(query, location);
       const res = await fetch(url, {
-        headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': 'LioApply-JobBot/0.2' },
+        headers: {
+          Accept: 'application/rss+xml, application/xml, text/xml',
+          'User-Agent': 'LioApply-JobBot/0.2',
+        },
         signal: AbortSignal.timeout(15000),
       });
-      if (!res.ok) throw new Error(`RSS Feed (${providerName}) HTTP ${res.status}`);
+      if (!res.ok)
+        throw new Error(`RSS Feed (${providerName}) HTTP ${res.status}`);
       const xml = await res.text();
       return parseRssFeedXml(xml, {
         query,
@@ -94,7 +119,9 @@ export const weworkremotelyProvider: IProviderConfig = rssFeed({
   defaultCompany: 'WeWorkRemotely',
 });
 
-export function weworkremotely(overrides?: Partial<IProviderConfig>): IProviderConfig {
+export function weworkremotely(
+  overrides?: Partial<IProviderConfig>,
+): IProviderConfig {
   return mergeProviderOverrides(weworkremotelyProvider, overrides);
 }
 

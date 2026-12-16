@@ -1,8 +1,20 @@
-import { ILocationOption, IProviderConfig } from '../../interfaces/isearch/isearch.interface';
+import {
+  ILocationOption,
+  IProviderConfig,
+} from '../../interfaces/isearch/isearch.interface';
 import { LinkedinApifyService } from '../../services/Linkedin/linkedin-apify.service';
 import { PlaywrightService } from '../../services/playWrightService/scrapservice.service';
-import { createGithubVagasProvider, githubVagas, githubVagasProvider, parseGithubIssuesPayload } from './github-vagas';
-import { createGlassdoorProvider, glassdoor, glassdoorProvider } from './glassdoor';
+import {
+  createGithubVagasProvider,
+  githubVagas,
+  githubVagasProvider,
+  parseGithubIssuesPayload,
+} from './github-vagas';
+import {
+  createGlassdoorProvider,
+  glassdoor,
+  glassdoorProvider,
+} from './glassdoor';
 import {
   buildBackendRequest,
   buildDorkQueries,
@@ -30,8 +42,19 @@ import {
   parseLinkedinApifyPostsPayload,
 } from './linkedin-posts';
 import { createRemotarProvider, remotar, remotarProvider } from './remotar';
-import { createRemotiveProvider, parseRemotiveJobsPayload, remotive, remotiveProvider } from './remotive';
-import { createWeworkremotelyProvider, parseRssFeedXml, rssFeed, weworkremotely, weworkremotelyProvider } from './rss';
+import {
+  createRemotiveProvider,
+  parseRemotiveJobsPayload,
+  remotive,
+  remotiveProvider,
+} from './remotive';
+import {
+  createWeworkremotelyProvider,
+  parseRssFeedXml,
+  rssFeed,
+  weworkremotely,
+  weworkremotelyProvider,
+} from './rss';
 
 export type BuiltinProviderName =
   | 'linkedin'
@@ -90,7 +113,12 @@ export function resolveProviders(
       return found;
     }
 
-    if (item && typeof item === 'object' && 'name' in item && typeof item.name === 'string') {
+    if (
+      item &&
+      typeof item === 'object' &&
+      'name' in item &&
+      typeof item.name === 'string'
+    ) {
       return item;
     }
 

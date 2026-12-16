@@ -26,13 +26,19 @@ export type { CvEngineOptions, StandaloneCvOptimizationResult };
 export function typstCvEngine(options?: CvEngineOptions) {
   const apiKey = options?.apiKey || options?.openRouterApiKey;
   const model = options?.model || options?.openRouterModel;
-  const inlineBaseCv = options?.baseCv && typeof options.baseCv === 'object' ? options.baseCv : undefined;
-  const baseCvPath = typeof options?.baseCv === 'string' ? options.baseCv : options?.baseCvPath;
+  const inlineBaseCv =
+    options?.baseCv && typeof options.baseCv === 'object'
+      ? options.baseCv
+      : undefined;
+  const baseCvPath =
+    typeof options?.baseCv === 'string' ? options.baseCv : options?.baseCvPath;
 
-  if (options?.provider && options.provider !== 'auto') process.env.CV_PROVIDER = options.provider;
+  if (options?.provider && options.provider !== 'auto')
+    process.env.CV_PROVIDER = options.provider;
   if (apiKey) {
     process.env.CV_API_KEY = apiKey;
-    if (options?.openRouterApiKey) process.env.OPEN_ROUTER_API_KEY = options.openRouterApiKey;
+    if (options?.openRouterApiKey)
+      process.env.OPEN_ROUTER_API_KEY = options.openRouterApiKey;
   }
   if (model) process.env.CV_MODEL = model;
   if (options?.baseUrl) process.env.CV_BASE_URL = options.baseUrl;
@@ -40,7 +46,9 @@ export function typstCvEngine(options?: CvEngineOptions) {
 
   const cvConfigService = new CvConfigService();
   const classifierService = createClassifierService(undefined, {
-    ...(options?.provider && options.provider !== 'auto' ? { provider: options.provider as any } : {}),
+    ...(options?.provider && options.provider !== 'auto'
+      ? { provider: options.provider }
+      : {}),
     ...(apiKey ? { apiKey } : {}),
     ...(model ? { model } : {}),
     ...(options?.baseUrl ? { baseUrl: options.baseUrl } : {}),
@@ -60,13 +68,29 @@ export function typstCvEngine(options?: CvEngineOptions) {
     }): Promise<StandaloneCvOptimizationResult> {
       const baseCv = this.getBaseCv();
       const patch = await llmService.generateTailoredCvPatch(baseCv, jobInfo);
-      const evaluation = await classifierService.evaluateTailoredCv(baseCv, patch, jobInfo);
-      const targetLanguage = detectJobLanguage(`${jobInfo.title}\n${jobInfo.description}`);
-      const tailoredCv = templateService.mergeBaseWithPatch(baseCv, patch, targetLanguage);
-      const pdfBuffer = await compilerService.compileToPdfBuffer(
-        templateService.renderTypstDocument(tailoredCv, { ...jobInfo, language: targetLanguage }),
+      const evaluation = await classifierService.evaluateTailoredCv(
+        baseCv,
+        patch,
+        jobInfo,
       );
-      const fileName = buildSafePdfFileName(baseCv.name, jobInfo.company || jobInfo.title);
+      const targetLanguage = detectJobLanguage(
+        `${jobInfo.title}\n${jobInfo.description}`,
+      );
+      const tailoredCv = templateService.mergeBaseWithPatch(
+        baseCv,
+        patch,
+        targetLanguage,
+      );
+      const pdfBuffer = await compilerService.compileToPdfBuffer(
+        templateService.renderTypstDocument(tailoredCv, {
+          ...jobInfo,
+          language: targetLanguage,
+        }),
+      );
+      const fileName = buildSafePdfFileName(
+        baseCv.name,
+        jobInfo.company || jobInfo.title,
+      );
 
       let targetOutput: string | undefined;
       if (jobInfo.outputPath) {
@@ -74,7 +98,9 @@ export function typstCvEngine(options?: CvEngineOptions) {
         const resolvedTarget = path.resolve(allowedBase, jobInfo.outputPath);
         const rel = path.relative(allowedBase, resolvedTarget);
         if (rel.startsWith('..') || path.isAbsolute(rel)) {
-          throw new Error(`Caminho outputPath inválido (fora do diretório permitido): ${jobInfo.outputPath}`);
+          throw new Error(
+            `Caminho outputPath inválido (fora do diretório permitido): ${jobInfo.outputPath}`,
+          );
         }
         targetOutput = resolvedTarget;
       } else if (options?.outputDir) {
@@ -86,13 +112,22 @@ export function typstCvEngine(options?: CvEngineOptions) {
         fs.writeFileSync(targetOutput, pdfBuffer);
       }
 
-      return { pdfBuffer, fileName, evaluation, tailoredCv, savedFilePath: targetOutput };
+      return {
+        pdfBuffer,
+        fileName,
+        evaluation,
+        tailoredCv,
+        savedFilePath: targetOutput,
+      };
     },
 
-    renderTypst: (cvData: BaseCvData, targetJob?: { title?: string; company?: string }): string =>
-      templateService.renderTypstDocument(cvData, targetJob),
+    renderTypst: (
+      cvData: BaseCvData,
+      targetJob?: { title?: string; company?: string },
+    ): string => templateService.renderTypstDocument(cvData, targetJob),
 
-    compilePdf: (typstSource: string): Promise<Buffer> => compilerService.compileToPdfBuffer(typstSource),
+    compilePdf: (typstSource: string): Promise<Buffer> =>
+      compilerService.compileToPdfBuffer(typstSource),
   };
 }
 
@@ -101,13 +136,24 @@ export const createCvEngine = typstCvEngine;
 @Module({})
 export class LioApplyCvModule {
   static register(): DynamicModule {
-    const providers = [CvConfigService, CvLlmService, TypstTemplateService, TypstCompilerService];
+    const providers = [
+      CvConfigService,
+      CvLlmService,
+      TypstTemplateService,
+      TypstCompilerService,
+    ];
     return { module: LioApplyCvModule, providers, exports: providers };
   }
 }
 
 export { JobPageMetadataService } from '../../services/cv/job-page-metadata.service';
-export { CvConfigService, CvOptimizationService, CvLlmService, TypstTemplateService, TypstCompilerService };
+export {
+  CvConfigService,
+  CvOptimizationService,
+  CvLlmService,
+  TypstTemplateService,
+  TypstCompilerService,
+};
 export type {
   CvOptimizationResult,
   BaseCvData,

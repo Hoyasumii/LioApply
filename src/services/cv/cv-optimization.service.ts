@@ -1,5 +1,10 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { TailoredCvEvaluation, type CvOptimizationResult, type CvSendOptions, type CvJobInput } from '../../interfaces/cv/cv.interface';
+import {
+  TailoredCvEvaluation,
+  type CvOptimizationResult,
+  type CvSendOptions,
+  type CvJobInput,
+} from '../../interfaces/cv/cv.interface';
 import { JobHistoryRepository } from '../../repositories/job-history.repository';
 import { WhatsappService } from '../whatsapp-service/whatsapp-service.service';
 import { ClassifierService } from '../classifier/classifier.service';
@@ -27,23 +32,40 @@ export class CvOptimizationService {
     private readonly jobPageMetadata: JobPageMetadataService,
   ) {}
 
-  async optimizeForStoredJobId(jobId: number, options?: CvSendOptions): Promise<CvOptimizationResult> {
+  async optimizeForStoredJobId(
+    jobId: number,
+    options?: CvSendOptions,
+  ): Promise<CvOptimizationResult> {
     const storedJob = await this.historyRepository.getJobById(jobId);
-    if (!storedJob) throw new Error(`Vaga [#${jobId}] não encontrada no histórico do banco de dados.`);
+    if (!storedJob)
+      throw new Error(
+        `Vaga [#${jobId}] não encontrada no histórico do banco de dados.`,
+      );
 
     let description = storedJob.description || storedJob.title;
     if (description.length < 300 && storedJob.url?.startsWith('http')) {
-      const { description: enriched } = await this.jobPageMetadata.fetch(storedJob.url);
+      const { description: enriched } = await this.jobPageMetadata.fetch(
+        storedJob.url,
+      );
       if (enriched.length > description.length) description = enriched;
     }
 
     return this.optimizeForJobInput(
-      { id: storedJob.id, title: storedJob.title, company: storedJob.company, description, url: storedJob.url },
+      {
+        id: storedJob.id,
+        title: storedJob.title,
+        company: storedJob.company,
+        description,
+        url: storedJob.url,
+      },
       options,
     );
   }
 
-  async optimizeForCustomInput(rawInput: string, options?: CvSendOptions): Promise<CvOptimizationResult> {
+  async optimizeForCustomInput(
+    rawInput: string,
+    options?: CvSendOptions,
+  ): Promise<CvOptimizationResult> {
     const trimmed = rawInput.trim();
     let title = 'Software Developer';
     let company: string | undefined;
@@ -61,13 +83,18 @@ export class CvOptimizationService {
       if (fetched.title) title = fetched.title;
       if (fetched.company) company = fetched.company;
       description = fetched.description;
-      this.logger.log(`🔗 Conteúdo extraído do link (${url}): título="${title}" | ${description.length} caracteres.`);
+      this.logger.log(
+        `🔗 Conteúdo extraído do link (${url}): título="${title}" | ${description.length} caracteres.`,
+      );
     } else {
       const firstLine = trimmed.split('\n')[0]?.trim();
       if (firstLine && firstLine.length < 90) title = firstLine;
     }
 
-    return this.optimizeForJobInput({ title, company, description, url }, options);
+    return this.optimizeForJobInput(
+      { title, company, description, url },
+      options,
+    );
   }
 
   async optimizeForJobInput(
@@ -83,18 +110,38 @@ export class CvOptimizationService {
       company: jobInfo.company,
       description: jobInfo.description,
     });
-    const evaluation = await this.classifierService.evaluateTailoredCv(baseCv, patch, jobInfo);
-    const targetLanguage = detectJobLanguage(`${jobInfo.title}\n${jobInfo.description}`);
-    const tailoredCv = this.typstTemplateService.mergeBaseWithPatch(baseCv, patch, targetLanguage);
+    const evaluation = await this.classifierService.evaluateTailoredCv(
+      baseCv,
+      patch,
+      jobInfo,
+    );
+    const targetLanguage = detectJobLanguage(
+      `${jobInfo.title}\n${jobInfo.description}`,
+    );
+    const tailoredCv = this.typstTemplateService.mergeBaseWithPatch(
+      baseCv,
+      patch,
+      targetLanguage,
+    );
     const typstDoc = this.typstTemplateService.renderTypstDocument(tailoredCv, {
       title: jobInfo.title,
       company: jobInfo.company,
       language: targetLanguage,
     });
-    const pdfBuffer = await this.typstCompilerService.compileToPdfBuffer(typstDoc);
-    const fileName = buildSafePdfFileName(baseCv.name, jobInfo.company || jobInfo.title);
+    const pdfBuffer =
+      await this.typstCompilerService.compileToPdfBuffer(typstDoc);
+    const fileName = buildSafePdfFileName(
+      baseCv.name,
+      jobInfo.company || jobInfo.title,
+    );
 
-    await this.sendWhatsappPdfIfConfigured(jobInfo, fileName, pdfBuffer, evaluation, options);
+    await this.sendWhatsappPdfIfConfigured(
+      jobInfo,
+      fileName,
+      pdfBuffer,
+      evaluation,
+      options,
+    );
     return { pdfBuffer, fileName, evaluation, tailoredCv };
   }
 
@@ -106,10 +153,16 @@ export class CvOptimizationService {
     if (!command) return { status: 'ignored' };
 
     const senderNumber = webhook.senderNumber || process.env.WHATSAPP_NUMBER;
-    const instanceName = webhook.instance || process.env.INSTANCE_NAME || 'job-bot';
+    const instanceName =
+      webhook.instance || process.env.INSTANCE_NAME || 'job-bot';
 
-    this.logger.log(`📥 Comando de currículo recebido via WhatsApp: ${JSON.stringify(command)}`);
-    const targetLabel = command.type === 'jobId' ? `vaga [#${command.jobId}]` : 'descrição/link enviado';
+    this.logger.log(
+      `📥 Comando de currículo recebido via WhatsApp: ${JSON.stringify(command)}`,
+    );
+    const targetLabel =
+      command.type === 'jobId'
+        ? `vaga [#${command.jobId}]`
+        : 'descrição/link enviado';
     await this.notifyWhatsApp(
       instanceName,
       senderNumber,
@@ -117,23 +170,43 @@ export class CvOptimizationService {
     );
 
     try {
-      const opts: CvSendOptions = { sendWhatsapp: true, recipientNumber: senderNumber, instanceName };
+      const opts: CvSendOptions = {
+        sendWhatsapp: true,
+        recipientNumber: senderNumber,
+        instanceName,
+      };
       const result =
         command.type === 'jobId'
           ? await this.optimizeForStoredJobId(command.jobId, opts)
           : await this.optimizeForCustomInput(command.input, opts);
-      return { status: 'completed', fileName: result.fileName, evaluation: result.evaluation };
+      return {
+        status: 'completed',
+        fileName: result.fileName,
+        evaluation: result.evaluation,
+      };
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
-      this.logger.error(`❌ Erro ao processar comando /cv no WhatsApp: ${errMsg}`);
-      await this.notifyWhatsApp(instanceName, senderNumber, `❌ *Não foi possível gerar o currículo:*\n${errMsg}`);
+      this.logger.error(
+        `❌ Erro ao processar comando /cv no WhatsApp: ${errMsg}`,
+      );
+      await this.notifyWhatsApp(
+        instanceName,
+        senderNumber,
+        `❌ *Não foi possível gerar o currículo:*\n${errMsg}`,
+      );
       return { status: 'error', message: errMsg };
     }
   }
 
-  private async notifyWhatsApp(instanceName: string, number: string | undefined, text: string) {
+  private async notifyWhatsApp(
+    instanceName: string,
+    number: string | undefined,
+    text: string,
+  ) {
     if (!number || !instanceName || !this.whatsappService) return;
-    await this.whatsappService.sendMessage({ instanceName, number, text, delay: 500 }).catch(() => undefined);
+    await this.whatsappService
+      .sendMessage({ instanceName, number, text, delay: 500 })
+      .catch(() => undefined);
   }
 
   private async sendWhatsappPdfIfConfigured(
@@ -143,9 +216,16 @@ export class CvOptimizationService {
     evaluation: TailoredCvEvaluation,
     options?: CvSendOptions,
   ): Promise<void> {
-    const targetNumber = options?.recipientNumber || process.env.WHATSAPP_NUMBER;
+    const targetNumber =
+      options?.recipientNumber || process.env.WHATSAPP_NUMBER;
     const instanceName = options?.instanceName || process.env.INSTANCE_NAME;
-    if (!(options?.sendWhatsapp ?? true) || !targetNumber || !instanceName || !this.whatsappService) return;
+    if (
+      !(options?.sendWhatsapp ?? true) ||
+      !targetNumber ||
+      !instanceName ||
+      !this.whatsappService
+    )
+      return;
 
     const idTag = jobInfo.id ? `[#${jobInfo.id}] ` : '';
     const companyTag = jobInfo.company ? ` (${jobInfo.company})` : '';
@@ -154,7 +234,9 @@ export class CvOptimizationService {
       `🎯 *Vaga:* ${idTag}${jobInfo.title}${companyTag}`,
       `📊 *${evaluation.summaryReason}*`,
       jobInfo.url?.startsWith('http') ? `🔗 *Link:* ${jobInfo.url}` : '',
-    ].filter(Boolean).join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     await this.whatsappService.sendMediaDocument({
       instanceName,

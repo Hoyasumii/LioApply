@@ -1,4 +1,5 @@
 export type CliCommandName =
+  | 'interactive'
   | 'search'
   | 'cv'
   | 'apply'
@@ -9,11 +10,13 @@ export type CliCommandName =
   | 'unknown';
 
 export interface CliParseOptions {
-  defaultCommand?: 'help' | 'search';
+  defaultCommand?: 'help' | 'search' | 'interactive';
 }
 
 export type ParsedCliCommand =
-  | { command: 'search' | 'listen' | 'mcp' | 'help' | 'version' }
+  | {
+      command: 'interactive' | 'search' | 'listen' | 'mcp' | 'help' | 'version';
+    }
   | { command: 'cv'; target: string }
   | { command: 'apply'; target: string; confirm: boolean }
   | { command: 'unknown'; unknownArg: string };

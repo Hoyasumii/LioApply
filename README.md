@@ -78,14 +78,28 @@ flowchart TD
 ## 🚀 Como Rodar (Quick Start)
 
 ### Pré-requisitos
-- **Node.js 20+** e **pnpm**
-- **Docker & Docker Compose** (para PostgreSQL e Evolution API)
-- **Typst CLI** instalado no sistema (para compilação de currículos em PDF):
+- **Node.js 22+**
+- **Docker & Docker Compose** (para PostgreSQL e Evolution API — o CLI oferece subir automaticamente na primeira execução)
+- **Typst CLI** (para compilação de currículos em PDF):
   ```bash
   curl -fsSL https://typst.community/typst-install/install.sh | sh
   ```
 
-### 1. Clonar e Instalar Dependências
+### Opção A — Instalação Global via npm (Recomendado)
+
+```bash
+npm i -g lioapply
+lioapply
+```
+
+Ao executar `lioapply` sem argumentos, o onboarding interativo verifica seu ambiente, oferece subir os containers (`postgres` + `evolution-api`) e disponibiliza os slash commands:
+- `/provider` — Seleciona e configura o provedor de IA (`groq`, `gemini`, `openrouter`, `ollama`, `jev`)
+- `/cv` — Cria e abre `cv.base.yaml` para edição (ou `/cv <id|url>` para gerar o PDF)
+- `/whatsapp_instance` — Verifica e conecta sua instância do WhatsApp na Evolution API
+- `/up` — Sobe os containers Docker (`postgres` + `evolution-api`)
+- `/search` — Executa o pipeline de busca e classificação de vagas
+
+### Opção B — Clonar o Repositório (Desenvolvimento)
 
 ```bash
 git clone https://github.com/LioApply/LioApply.git

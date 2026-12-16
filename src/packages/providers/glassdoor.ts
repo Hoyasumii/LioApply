@@ -11,7 +11,9 @@ export const glassdoorProvider: IProviderConfig = {
       location?.providerParams?.glassdoorLocationId ||
       location?.providerParams?.glassdoorGeoId;
     const icPart = locId ? `_IC${locId}` : '';
-    const locSlug = location?.locationQuery ? location.locationQuery.trim().replace(/\s+/g, '-') : '';
+    const locSlug = location?.locationQuery
+      ? location.locationQuery.trim().replace(/\s+/g, '-')
+      : '';
     const locPart = locSlug ? `${locSlug}-` : '';
     const rawQuerySlug = query.trim().toLowerCase().replace(/\s+/g, '-');
     const cleanQuery = encodeURIComponent(rawQuerySlug);

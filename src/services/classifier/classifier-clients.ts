@@ -1,16 +1,23 @@
 import { clampProbability, extractJsonObject } from '../../utils/jev';
-import { NoulQuestion, SystemOneClient, SystemOneRequest, SystemOneResponse } from '../../interfaces/classifier/system-one.interface';
+import {
+  NoulQuestion,
+  SystemOneClient,
+  SystemOneRequest,
+  SystemOneResponse,
+} from '../../interfaces/classifier/system-one.interface';
 import { postJson, sleep } from '../../utils/http';
 
 const SYSTEM_ONE_PROMPT =
   'You are a non-conversational System-One NLI probability classifier. Evaluate `state` against each question in `questions` using its `true` and `false` criteria anchors. Respond ONLY with a flat JSON object mapping each exact question key to a calibrated probability float between 0.00 and 1.00. Never output explanations, prose, or markdown.';
 
 const isReasoningModel = (model: string) =>
-  /gpt-oss|\bo[134](?:-|$)|deepseek-r1|\bqwq\b|qwen3|thinking|reasoning/i.test(model);
+  /gpt-oss|\bo[134](?:-|$)|deepseek-r1|\bqwq\b|qwen3|thinking|reasoning/i.test(
+    model,
+  );
 
-export function buildCompactClassifierPayload<Q extends Record<string, NoulQuestion>>(
-  request: SystemOneRequest<Q>,
-): string {
+export function buildCompactClassifierPayload<
+  Q extends Record<string, NoulQuestion>,
+>(request: SystemOneRequest<Q>): string {
   const rubricIds = new Map<string, string>();
   const rubrics: Record<string, { true: string; false: string }> = {};
   const questions: Record<string, { q: string; rubric: string }> = {};
@@ -28,21 +35,23 @@ export function buildCompactClassifierPayload<Q extends Record<string, NoulQuest
   return JSON.stringify({ state: request.state, rubrics, questions });
 }
 
-export function parseSystemOneJsonOutput<Q extends Record<string, NoulQuestion>>(
-  rawText: string,
-  questions: Q,
-): SystemOneResponse<Q> {
+export function parseSystemOneJsonOutput<
+  Q extends Record<string, NoulQuestion>,
+>(rawText: string, questions: Q): SystemOneResponse<Q> {
   const parsed = extractJsonObject<Record<string, unknown>>(
     rawText,
     'Classificador retornou resposta sem JSON válido',
   );
   const src =
-    parsed.answers && typeof parsed.answers === 'object' ? (parsed.answers as Record<string, unknown>) : parsed;
+    parsed.answers && typeof parsed.answers === 'object'
+      ? (parsed.answers as Record<string, unknown>)
+      : parsed;
 
   const answers = {} as SystemOneResponse<Q>['answers'];
   for (const key of Object.keys(questions) as Array<keyof Q>) {
     const val = src[key as string];
-    const raw = val && typeof val === 'object' && 'noul' in val ? (val as { noul: unknown }).noul : val;
+    const raw =
+      val && typeof val === 'object' && 'noul' in val ? val.noul : val;
     answers[key] = { noul: clampProbability(raw, 0) };
   }
   return { answers };
@@ -59,16 +68,25 @@ export class OpenAiCompatibleClassifierClient implements SystemOneClient {
     },
   ) {}
 
-  async systemOne<Q extends Record<string, NoulQuestion>>(request: SystemOneRequest<Q>): Promise<SystemOneResponse<Q>> {
+  async systemOne<Q extends Record<string, NoulQuestion>>(
+    request: SystemOneRequest<Q>,
+  ): Promise<SystemOneResponse<Q>> {
     const { baseUrl, apiKey, model, providerName, extraHeaders } = this.options;
     const count = Object.keys(request.questions).length;
     const tokenBudgets = isReasoningModel(model)
-      ? [Math.min(4096, Math.max(1024, count * 40 + 800)), Math.min(8192, Math.max(2048, count * 80 + 1500))]
-      : [Math.min(1024, Math.max(80, count * 28)), Math.min(4096, Math.max(1024, count * 80))];
+      ? [
+          Math.min(4096, Math.max(1024, count * 40 + 800)),
+          Math.min(8192, Math.max(2048, count * 80 + 1500)),
+        ]
+      : [
+          Math.min(1024, Math.max(80, count * 28)),
+          Math.min(4096, Math.max(1024, count * 80)),
+        ];
 
     const payload = buildCompactClassifierPayload(request);
     const isOpenRouter = baseUrl.includes('openrouter.ai');
-    const isGroqGptOss = baseUrl.includes('api.groq.com') && /\bgpt-oss\b/i.test(model);
+    const isGroqGptOss =
+      baseUrl.includes('api.groq.com') && /\bgpt-oss\b/i.test(model);
 
     let rateRetries = 0;
     let lastError = '';
@@ -83,7 +101,9 @@ export class OpenAiCompatibleClassifierClient implements SystemOneClient {
           top_p: 1,
           max_tokens: tokenBudgets[attempt],
           ...(isGroqGptOss ? { reasoning_effort: 'low' } : {}),
-          ...(!isOpenRouter && attempt === 0 ? { response_format: { type: 'json_object' } } : {}),
+          ...(!isOpenRouter && attempt === 0
+            ? { response_format: { type: 'json_object' } }
+            : {}),
           messages: [
             { role: 'system', content: SYSTEM_ONE_PROMPT },
             { role: 'user', content: payload },
@@ -97,19 +117,27 @@ export class OpenAiCompatibleClassifierClient implements SystemOneClient {
         if (res.status === 429) {
           if (!/daily|per-day/i.test(err) && rateRetries++ < 3) {
             const sec = Number(
-              res.headers.get('retry-after') || err.match(/try again in\s+([\d.]+)s/i)?.[1] || 2 * rateRetries,
+              res.headers.get('retry-after') ||
+                err.match(/try again in\s+([\d.]+)s/i)?.[1] ||
+                2 * rateRetries,
             );
             await sleep(Math.min(30000, Math.ceil(sec * 1000) + 350));
             continue;
           }
           throw new Error(lastError);
         }
-        if ((isOpenRouter || err.includes('json_validate_failed')) && ++attempt < 2) continue;
+        if (
+          (isOpenRouter || err.includes('json_validate_failed')) &&
+          ++attempt < 2
+        )
+          continue;
         throw new Error(lastError);
       }
 
       const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string | null; reasoning?: string | null } }>;
+        choices?: Array<{
+          message?: { content?: string | null; reasoning?: string | null };
+        }>;
       };
       const msg = data.choices?.[0]?.message;
       const content = msg?.content?.trim() || msg?.reasoning?.trim() || '';
@@ -127,19 +155,48 @@ export class OpenAiCompatibleClassifierClient implements SystemOneClient {
 }
 
 export class GeminiClassifierClient implements SystemOneClient {
-  constructor(private readonly options: { apiKey: string; model: string; baseUrl?: string }) {}
+  constructor(
+    private readonly options: {
+      apiKey: string;
+      model: string;
+      baseUrl?: string;
+    },
+  ) {}
 
-  async systemOne<Q extends Record<string, NoulQuestion>>(request: SystemOneRequest<Q>): Promise<SystemOneResponse<Q>> {
-    const { apiKey, model, baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models' } = this.options;
-    const maxOutputTokens = Math.min(1024, Math.max(80, Object.keys(request.questions).length * 28));
+  async systemOne<Q extends Record<string, NoulQuestion>>(
+    request: SystemOneRequest<Q>,
+  ): Promise<SystemOneResponse<Q>> {
+    const {
+      apiKey,
+      model,
+      baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models',
+    } = this.options;
+    const maxOutputTokens = Math.min(
+      1024,
+      Math.max(80, Object.keys(request.questions).length * 28),
+    );
     const url = `${baseUrl.replace(/\/$/, '')}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     for (let rateRetries = 0; ; ) {
-      const res = await postJson(url, {}, {
-        systemInstruction: { parts: [{ text: SYSTEM_ONE_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: buildCompactClassifierPayload(request) }] }],
-        generationConfig: { temperature: 0, topP: 1, maxOutputTokens, responseMimeType: 'application/json' },
-      });
+      const res = await postJson(
+        url,
+        {},
+        {
+          systemInstruction: { parts: [{ text: SYSTEM_ONE_PROMPT }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: buildCompactClassifierPayload(request) }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0,
+            topP: 1,
+            maxOutputTokens,
+            responseMimeType: 'application/json',
+          },
+        },
+      );
 
       if (!res.ok) {
         const err = await res.text().catch(() => '');
@@ -150,7 +207,9 @@ export class GeminiClassifierClient implements SystemOneClient {
         }
         throw new Error(`[Gemini] HTTP ${res.status}: ${err.slice(0, 250)}`);
       }
-      const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) throw new Error(`[Gemini] Resposta vazia do modelo ${model}.`);
       return parseSystemOneJsonOutput(text, request.questions);
@@ -160,12 +219,26 @@ export class GeminiClassifierClient implements SystemOneClient {
 
 export class NativeSystemOneHttpClient implements SystemOneClient {
   constructor(
-    private readonly options: { baseUrl: string; apiKey?: string; model?: string; providerName: string },
+    private readonly options: {
+      baseUrl: string;
+      apiKey?: string;
+      model?: string;
+      providerName: string;
+    },
   ) {}
 
-  async systemOne<Q extends Record<string, NoulQuestion>>(request: SystemOneRequest<Q>): Promise<SystemOneResponse<Q>> {
-    const { baseUrl, apiKey, model = 'jev-latest', providerName } = this.options;
-    const endpoint = baseUrl.endsWith('/v1/systemone') ? baseUrl : `${baseUrl.replace(/\/$/, '')}/v1/systemone`;
+  async systemOne<Q extends Record<string, NoulQuestion>>(
+    request: SystemOneRequest<Q>,
+  ): Promise<SystemOneResponse<Q>> {
+    const {
+      baseUrl,
+      apiKey,
+      model = 'jev-latest',
+      providerName,
+    } = this.options;
+    const endpoint = baseUrl.endsWith('/v1/systemone')
+      ? baseUrl
+      : `${baseUrl.replace(/\/$/, '')}/v1/systemone`;
     const res = await postJson(
       endpoint,
       apiKey ? { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey } : {},
@@ -173,7 +246,9 @@ export class NativeSystemOneHttpClient implements SystemOneClient {
       90000,
     );
     if (!res.ok) {
-      throw new Error(`[${providerName}] HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 250)}`);
+      throw new Error(
+        `[${providerName}] HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 250)}`,
+      );
     }
     return parseSystemOneJsonOutput(await res.text(), request.questions);
   }

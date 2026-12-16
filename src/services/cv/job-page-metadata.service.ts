@@ -1,7 +1,11 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import * as cheerio from 'cheerio';
 import { Browser, BrowserContext, Page } from 'playwright';
-import { applyLightweightStealth, launchChromium, DEFAULT_USER_AGENT } from '../../utils/browser';
+import {
+  applyLightweightStealth,
+  launchChromium,
+  DEFAULT_USER_AGENT,
+} from '../../utils/browser';
 import { collectJsonLdPostings } from '../../utils/json-jobs';
 import type { JobPageMetadata } from '../../interfaces/cv/cv.interface';
 import { collapseSpaces } from '../../utils/text';
@@ -38,15 +42,22 @@ export class JobPageMetadataService implements OnModuleDestroy {
     try {
       this.logger.log(`🌐 Extraindo HTML da vaga via Playwright: ${url}`);
       const browser = await this.getSharedBrowser();
-      context = await browser.newContext({ userAgent: DEFAULT_USER_AGENT, viewport: { width: 1280, height: 720 } });
+      context = await browser.newContext({
+        userAgent: DEFAULT_USER_AGENT,
+        viewport: { width: 1280, height: 720 },
+      });
       await applyLightweightStealth(context);
 
       page = await context.newPage();
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
-      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
+      await page
+        .waitForLoadState('networkidle', { timeout: 5000 })
+        .catch(() => undefined);
       return this.extractFromHtml(await page.content());
     } catch (error) {
-      this.logger.warn(`⚠️ Falha ao extrair vaga via Playwright (${url}): ${error instanceof Error ? error.message : error}`);
+      this.logger.warn(
+        `⚠️ Falha ao extrair vaga via Playwright (${url}): ${error instanceof Error ? error.message : error}`,
+      );
       return { title: '', description: '' };
     } finally {
       await page?.close().catch(() => undefined);
@@ -110,7 +121,9 @@ export class JobPageMetadataService implements OnModuleDestroy {
     return this.browserPromise;
   }
 
-  private extractJobPostingJsonLd($: cheerio.CheerioAPI): Partial<JobPageMetadata> | null {
+  private extractJobPostingJsonLd(
+    $: cheerio.CheerioAPI,
+  ): Partial<JobPageMetadata> | null {
     const postings: Record<string, any>[] = [];
     $('script[type="application/ld+json"]').each((_, el) => {
       try {
@@ -119,10 +132,17 @@ export class JobPageMetadataService implements OnModuleDestroy {
     });
     const posting = postings[0];
     if (!posting) return null;
-    const rawDesc = typeof posting.description === 'string' ? cheerio.load(posting.description).text() : '';
+    const rawDesc =
+      typeof posting.description === 'string'
+        ? cheerio.load(posting.description).text()
+        : '';
     return {
-      title: typeof posting.title === 'string' ? posting.title.trim() : undefined,
-      company: typeof posting.hiringOrganization?.name === 'string' ? posting.hiringOrganization.name.trim() : undefined,
+      title:
+        typeof posting.title === 'string' ? posting.title.trim() : undefined,
+      company:
+        typeof posting.hiringOrganization?.name === 'string'
+          ? posting.hiringOrganization.name.trim()
+          : undefined,
       description: collapseSpaces(rawDesc),
     };
   }

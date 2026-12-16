@@ -19,14 +19,18 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
   const parser = new PlaywrightService();
 
   it('keeps linkedin-posts opt-in (excluded from DEFAULT_WEB_PROVIDERS) and parses Apify posts (#38)', () => {
-    expect(DEFAULT_WEB_PROVIDERS.map((p) => p.name)).not.toContain('linkedin-posts');
+    expect(DEFAULT_WEB_PROVIDERS.map((p) => p.name)).not.toContain(
+      'linkedin-posts',
+    );
     expect(resolveProviders(['linkedin-posts'])[0]).toBe(linkedinPostsProvider);
 
     const posts = parseLinkedinApifyPostsPayload(
       [
         {
-          content: 'Estamos contratando Desenvolvedor Node.js Pleno 100% remoto! Envie CV.',
-          linkedinUrl: 'https://www.linkedin.com/posts/tech-recruiter_vaga-nodejs-123',
+          content:
+            'Estamos contratando Desenvolvedor Node.js Pleno 100% remoto! Envie CV.',
+          linkedinUrl:
+            'https://www.linkedin.com/posts/tech-recruiter_vaga-nodejs-123',
           author: { name: 'Tech Recruiter @ Acme' },
         },
         { content: '', linkedinUrl: '' },
@@ -76,7 +80,11 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
           <span data-test="employer-name">Nubank 4.5</span>
         </li>
       </ul>`;
-    const gdCssJobs = parser.parseHtml(glassdoorCssHtml, glassdoorProvider, 'Brasil');
+    const gdCssJobs = parser.parseHtml(
+      glassdoorCssHtml,
+      glassdoorProvider,
+      'Brasil',
+    );
     expect(gdCssJobs).toHaveLength(1);
     expect(gdCssJobs[0]).toMatchObject({
       title: 'Node.js Pleno',
@@ -92,8 +100,15 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
           <a href="/jobs/react-dev">Ver</a>
         </div>
       </div>`;
-    expect(parser.parseHtml(remotarHtml, remotarProvider, 'Remoto').length).toBeGreaterThanOrEqual(0);
-    expect(parser.parseHtml('<html><body><div>Sem vagas</div></body></html>', linkedinProvider)).toEqual([]);
+    expect(
+      parser.parseHtml(remotarHtml, remotarProvider, 'Remoto').length,
+    ).toBeGreaterThanOrEqual(0);
+    expect(
+      parser.parseHtml(
+        '<html><body><div>Sem vagas</div></body></html>',
+        linkedinProvider,
+      ),
+    ).toEqual([]);
   });
 
   it('falls back to __NEXT_DATA__ and application/ld+json when Glassdoor CSS selectors miss (#39)', () => {
@@ -119,7 +134,11 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
         })}</script>
       </body></html>`;
 
-    const nextJobs = parser.parseHtml(nextDataHtml, glassdoorProvider, 'Remoto');
+    const nextJobs = parser.parseHtml(
+      nextDataHtml,
+      glassdoorProvider,
+      'Remoto',
+    );
     expect(nextJobs).toHaveLength(1);
     expect(nextJobs[0]).toMatchObject({
       title: 'Engenheiro TypeScript Pleno',
@@ -133,7 +152,10 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
           '@context': 'https://schema.org',
           '@type': 'JobPosting',
           title: 'AI Engineer',
-          hiringOrganization: { '@type': 'Organization', name: 'Mercado Livre' },
+          hiringOrganization: {
+            '@type': 'Organization',
+            name: 'Mercado Livre',
+          },
           url: 'https://www.glassdoor.com.br/job-listing/ai-meli.htm',
           description: '<p>Python &amp; TypeScript LLMs</p>',
         })}</script>
@@ -150,7 +172,13 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
       '<div class="result"><a class="result__a" href="https://jobs.lever.co/acme/1">Backend at Acme</a></div>',
     );
     const serp = parseSerpApiPayload({
-      organic_results: [{ title: 'Frontend at Beta', link: 'https://jobs.ashbyhq.com/beta/2', snippet: 'React' }],
+      organic_results: [
+        {
+          title: 'Frontend at Beta',
+          link: 'https://jobs.ashbyhq.com/beta/2',
+          snippet: 'React',
+        },
+      ],
     });
     expect(ddg[0].url).toBe('https://jobs.lever.co/acme/1');
     expect(serp[0].url).toBe('https://jobs.ashbyhq.com/beta/2');
@@ -168,23 +196,35 @@ describe('Providers & Typst Offline Contract Suite (#34, #38, #39)', () => {
         linkedin: 'linkedin.com/in/jose_dev#top',
         github: 'github.com/jose',
       },
-      summary: 'Reduziu custos em $12.000 (~35%) usando C#, @nestjs/core, < generics > e regex \\d+.',
+      summary:
+        'Reduziu custos em $12.000 (~35%) usando C#, @nestjs/core, < generics > e regex \\d+.',
       experience: [
         {
           title: 'Dev Pleno #2',
           company: 'A & B "Tech" $Corp',
           location: 'Brasil',
           dates: '2024 – Presente',
-          description: ['Implementou fila @bullmq com throughput > 10k msg/s e custo < $5/mês.'],
+          description: [
+            'Implementou fila @bullmq com throughput > 10k msg/s e custo < $5/mês.',
+          ],
         },
       ],
       projects: [],
-      education: [{ institution: 'UFPR', degree: 'Ciência da Computação', dates: '2021 – 2025' }],
+      education: [
+        {
+          institution: 'UFPR',
+          degree: 'Ciência da Computação',
+          dates: '2021 – 2025',
+        },
+      ],
       languages: [{ language: 'Inglês', level: 'B2' }],
       technologies: { languages: 'TypeScript, C#, Python, SQL ($1)' },
     };
 
-    const typstCode = template.renderTypstDocument(trickyCv, { title: 'SWE @ Stripe #42', company: 'Stripe $' });
+    const typstCode = template.renderTypstDocument(trickyCv, {
+      title: 'SWE @ Stripe #42',
+      company: 'Stripe $',
+    });
     expect(typstCode).toContain('#set page');
 
     const pdf = await compiler.compileToPdfBuffer(typstCode);

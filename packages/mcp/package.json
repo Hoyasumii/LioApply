@@ -10,5 +10,5 @@
       "default": "../../dist/packages/mcp/index.js"
     }
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-only"
 }

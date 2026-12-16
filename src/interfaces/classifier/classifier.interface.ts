@@ -33,7 +33,9 @@ export interface ProviderDefinition {
   supportsChat?: boolean;
 }
 
-export type ProviderOverrideEntry = Partial<ProviderDefinition> & { apiKeyEnv?: string };
+export type ProviderOverrideEntry = Partial<ProviderDefinition> & {
+  apiKeyEnv?: string;
+};
 
 export interface ResolvedEndpoint {
   apiKey: string;
@@ -68,12 +70,23 @@ export interface ClassifierProvider {
   /** Cria o client System-One, ou `null` se faltar credencial obrigatória. */
   createClient(config: ClassifierProviderConfig): ClassifierResolution | null;
   /** Resolve configuração HTTP para geração de texto/JSON (CV LLM). */
-  resolveChatConfig?(overrides?: Partial<ClassifierProviderConfig>): ChatProviderConfig;
+  resolveChatConfig?(
+    overrides?: Partial<ClassifierProviderConfig>,
+  ): ChatProviderConfig;
   /** Executa chat completion no protocolo específico do provider. */
-  chatCompletion?(messages: LlmMessage[], config: ChatProviderConfig): Promise<string>;
+  chatCompletion?(
+    messages: LlmMessage[],
+    config: ChatProviderConfig,
+  ): Promise<string>;
 }
 
 export interface ProtocolAdapter {
-  createClient(def: ProviderDefinition, r: ResolvedEndpoint): ClassifierResolution;
-  chatCompletion?(messages: LlmMessage[], cfg: ChatProviderConfig): Promise<string>;
+  createClient(
+    def: ProviderDefinition,
+    r: ResolvedEndpoint,
+  ): ClassifierResolution;
+  chatCompletion?(
+    messages: LlmMessage[],
+    cfg: ChatProviderConfig,
+  ): Promise<string>;
 }

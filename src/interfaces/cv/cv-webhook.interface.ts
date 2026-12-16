@@ -1,4 +1,6 @@
-export type CvCommand = { type: 'jobId'; jobId: number } | { type: 'custom'; input: string };
+export type CvCommand =
+  | { type: 'jobId'; jobId: number }
+  | { type: 'custom'; input: string };
 
 export type WhatsappBotCommand =
   | { type: 'status' }

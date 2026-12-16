@@ -1,4 +1,8 @@
-import { GithubIssueItem, ILocationOption, IProviderConfig } from '../../interfaces/isearch/isearch.interface';
+import {
+  GithubIssueItem,
+  ILocationOption,
+  IProviderConfig,
+} from '../../interfaces/isearch/isearch.interface';
 import { ScrapedPost } from '../../interfaces/ScrapedPost/iscrapedpost.interface';
 import { mergeProviderOverrides } from '../../utils/provider';
 import { collapseSpaces } from '../../utils/text';
@@ -12,18 +16,26 @@ const DEFAULT_BR_REPOS = [
 
 export type { GithubIssueItem };
 
-export function extractCompanyFromGithubTitle(rawTitle: string): { title: string; company: string } {
+export function extractCompanyFromGithubTitle(rawTitle: string): {
+  title: string;
+  company: string;
+} {
   const cleaned = rawTitle.replace(/^(?:\[[^\]]+\]\s*)+/, '').trim();
-  const atMatch = cleaned.match(/^(.*?)\s+(?:na|no|at|@|-|–)\s+([A-ZÀ-Ú0-9][\wÀ-ÿ0-9\s.&-]{1,45})$/i);
+  const atMatch = cleaned.match(
+    /^(.*?)\s+(?:na|no|at|@|-|–)\s+([A-ZÀ-Ú0-9][\wÀ-ÿ0-9\s.&-]{1,45})$/i,
+  );
   if (atMatch?.[1] && atMatch?.[2]) {
     return { title: atMatch[1].trim(), company: atMatch[2].trim() };
   }
   return { title: cleaned || rawTitle.trim(), company: 'GitHub Vagas' };
 }
 
-export function parseGithubIssuesPayload(payload: unknown, locationLabel?: string): ScrapedPost[] {
+export function parseGithubIssuesPayload(
+  payload: unknown,
+  locationLabel?: string,
+): ScrapedPost[] {
   const items = Array.isArray((payload as { items?: unknown })?.items)
-    ? ((payload as { items: GithubIssueItem[] }).items)
+    ? (payload as { items: GithubIssueItem[] }).items
     : [];
 
   return items.flatMap((issue) => {
@@ -32,9 +44,16 @@ export function parseGithubIssuesPayload(payload: unknown, locationLabel?: strin
     if (!rawTitle || !url) return [];
 
     const { title, company } = extractCompanyFromGithubTitle(rawTitle);
-    const labels = (issue.labels || []).map((l) => l.name).filter(Boolean).join(', ');
-    const bodyExcerpt = issue.body ? collapseSpaces(issue.body).slice(0, 1200) : '';
-    const details = [labels ? `Tags: ${labels}` : '', bodyExcerpt].filter(Boolean).join(' — ');
+    const labels = (issue.labels || [])
+      .map((l) => l.name)
+      .filter(Boolean)
+      .join(', ');
+    const bodyExcerpt = issue.body
+      ? collapseSpaces(issue.body).slice(0, 1200)
+      : '';
+    const details = [labels ? `Tags: ${labels}` : '', bodyExcerpt]
+      .filter(Boolean)
+      .join(' — ');
 
     return [
       {
@@ -76,7 +95,9 @@ export function normalizeGithubSearchQuery(rawQuery: string): string {
   const terms = cleaned
     .split(/\s+/)
     .map((t) => t.trim())
-    .filter((t) => t.length > 1 && !GENERIC_QUERY_STOPWORDS.has(t.toLowerCase()));
+    .filter(
+      (t) => t.length > 1 && !GENERIC_QUERY_STOPWORDS.has(t.toLowerCase()),
+    );
 
   return terms.length > 0 ? terms.join(' ') : cleaned;
 }
@@ -97,7 +118,10 @@ export const githubVagasProvider: IProviderConfig = {
     waitSelector: 'body',
     baseUrl: 'https://github.com',
   },
-  fetchJobs: async (query: string, location?: ILocationOption): Promise<ScrapedPost[]> => {
+  fetchJobs: async (
+    query: string,
+    location?: ILocationOption,
+  ): Promise<ScrapedPost[]> => {
     const url = githubVagasProvider.buildSearchUrl(query, location);
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -106,13 +130,18 @@ export const githubVagasProvider: IProviderConfig = {
     if (process.env.GITHUB_TOKEN) {
       headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
     }
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
+    const res = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(15000),
+    });
     if (!res.ok) throw new Error(`GitHub Issues API HTTP ${res.status}`);
     return parseGithubIssuesPayload(await res.json(), location?.label);
   },
 };
 
-export function githubVagas(overrides?: Partial<IProviderConfig>): IProviderConfig {
+export function githubVagas(
+  overrides?: Partial<IProviderConfig>,
+): IProviderConfig {
   return mergeProviderOverrides(githubVagasProvider, overrides);
 }
 

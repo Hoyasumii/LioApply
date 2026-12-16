@@ -2,10 +2,16 @@ import * as fs from 'fs';
 import * as YAML from 'yaml';
 import type { YamlLoadResult } from '../interfaces/job-config/yaml-load.interface';
 
-export const findExistingFile = (candidates: Array<string | undefined>): string | undefined =>
-  candidates.filter((c): c is string => Boolean(c)).find((c) => fs.existsSync(c));
+export const findExistingFile = (
+  candidates: Array<string | undefined>,
+): string | undefined =>
+  candidates
+    .filter((c): c is string => Boolean(c))
+    .find((c) => fs.existsSync(c));
 
-export const parseYamlObject = <T extends object>(content: string): T | undefined => {
+export const parseYamlObject = <T extends object>(
+  content: string,
+): T | undefined => {
   const parsed = YAML.parse(content);
   return parsed && typeof parsed === 'object' ? (parsed as T) : undefined;
 };

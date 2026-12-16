@@ -1,5 +1,19 @@
-import { type ChatProviderConfig, type ClassifierProvider, type ClassifierResolution, type LlmMessage, type ClassifierProviderConfig, type ProtocolAdapter, type ProviderDefinition, type ProviderProtocol, type ResolvedEndpoint } from '../../../interfaces/classifier/classifier.interface';
-import { GeminiClassifierClient, NativeSystemOneHttpClient, OpenAiCompatibleClassifierClient } from '../classifier-clients';
+import {
+  type ChatProviderConfig,
+  type ClassifierProvider,
+  type ClassifierResolution,
+  type LlmMessage,
+  type ClassifierProviderConfig,
+  type ProtocolAdapter,
+  type ProviderDefinition,
+  type ProviderProtocol,
+  type ResolvedEndpoint,
+} from '../../../interfaces/classifier/classifier.interface';
+import {
+  GeminiClassifierClient,
+  NativeSystemOneHttpClient,
+  OpenAiCompatibleClassifierClient,
+} from '../classifier-clients';
 import { firstEnv } from '../../../utils/env';
 import { postChatJson } from '../../../utils/http';
 
@@ -16,19 +30,24 @@ const PROTOCOL_ADAPTERS: Record<ProviderProtocol, ProtocolAdapter> = {
       name: `${def.id} (${model})`,
     }),
     chatCompletion: async (messages, cfg) => {
-      const data = await postChatJson<{ choices?: Array<{ message?: { content?: unknown } }> }>(
+      const data = await postChatJson<{
+        choices?: Array<{ message?: { content?: unknown } }>;
+      }>(
         cfg.baseUrl,
         { Authorization: `Bearer ${cfg.apiKey}`, ...(cfg.extraHeaders || {}) },
         {
           model: cfg.model,
           messages,
           temperature: 0.3,
-          ...(cfg.provider !== 'openrouter' ? { response_format: { type: 'json_object' } } : {}),
+          ...(cfg.provider !== 'openrouter'
+            ? { response_format: { type: 'json_object' } }
+            : {}),
         },
         cfg.providerLabel,
       );
       const content = data?.choices?.[0]?.message?.content;
-      if (!content) throw new Error(`${cfg.providerLabel} retornou resposta vazia.`);
+      if (!content)
+        throw new Error(`${cfg.providerLabel} retornou resposta vazia.`);
       return typeof content === 'string' ? content : JSON.stringify(content);
     },
   },
@@ -41,18 +60,31 @@ const PROTOCOL_ADAPTERS: Record<ProviderProtocol, ProtocolAdapter> = {
       const base = cfg.baseUrl.replace(/\/$/, '');
       const modelsBase = base.endsWith('/models') ? base : `${base}/models`;
       const endpoint = `${modelsBase}/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-      const systemText = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+      const systemText = messages
+        .filter((m) => m.role === 'system')
+        .map((m) => m.content)
+        .join('\n\n');
       const contents = messages
         .filter((m) => m.role !== 'system')
-        .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+        .map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }],
+        }));
 
-      const data = await postChatJson<{ candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }>(
+      const data = await postChatJson<{
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      }>(
         endpoint,
         {},
         {
-          ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+          ...(systemText
+            ? { systemInstruction: { parts: [{ text: systemText }] } }
+            : {}),
           contents,
-          generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
+          generationConfig: {
+            temperature: 0.3,
+            responseMimeType: 'application/json',
+          },
         },
         'Gemini',
       );
@@ -87,14 +119,24 @@ export class LlmProvider implements ClassifierProvider {
 
   createClient(config: ClassifierProviderConfig): ClassifierResolution | null {
     const resolved = this.resolveEndpoint(config, false);
-    return resolved ? PROTOCOL_ADAPTERS[this.def.protocol].createClient(this.def, resolved) : null;
+    return resolved
+      ? PROTOCOL_ADAPTERS[this.def.protocol].createClient(this.def, resolved)
+      : null;
   }
 
-  resolveChatConfig(overrides?: Partial<ClassifierProviderConfig>): ChatProviderConfig {
-    const { apiKey, model, baseUrl } = this.resolveEndpoint(overrides, true, this.def.chatModel)!;
+  resolveChatConfig(
+    overrides?: Partial<ClassifierProviderConfig>,
+  ): ChatProviderConfig {
+    const { apiKey, model, baseUrl } = this.resolveEndpoint(
+      overrides,
+      true,
+      this.def.chatModel,
+    )!;
     return {
       provider: this.id,
-      providerLabel: this.def.label.replace(/\s*System-One$/i, '').replace(/\s*\(.*?\)$/, ''),
+      providerLabel: this.def.label
+        .replace(/\s*System-One$/i, '')
+        .replace(/\s*\(.*?\)$/, ''),
       apiKey,
       model,
       baseUrl,
@@ -102,10 +144,15 @@ export class LlmProvider implements ClassifierProvider {
     };
   }
 
-  async chatCompletion(messages: LlmMessage[], config: ChatProviderConfig): Promise<string> {
+  async chatCompletion(
+    messages: LlmMessage[],
+    config: ChatProviderConfig,
+  ): Promise<string> {
     const adapter = PROTOCOL_ADAPTERS[this.def.protocol];
     if (!this.supportsChat || !adapter.chatCompletion) {
-      throw new Error(`Provider "${this.id}" não suporta geração de texto (chatCompletion).`);
+      throw new Error(
+        `Provider "${this.id}" não suporta geração de texto (chatCompletion).`,
+      );
     }
     return adapter.chatCompletion(messages, config);
   }
@@ -127,7 +174,8 @@ export class LlmProvider implements ClassifierProvider {
     }
     return {
       apiKey: rawKey || this.id,
-      model: overrides?.model || firstEnv(d.modelEnvs) || preferredModel || d.model,
+      model:
+        overrides?.model || firstEnv(d.modelEnvs) || preferredModel || d.model,
       baseUrl: overrides?.baseUrl || firstEnv(d.urlEnvs) || d.baseUrl,
     };
   }

@@ -1,9 +1,18 @@
-import { BaseCvData, CvSectionTitles, CvTechnologies, type SupportedCvLanguage, type JobPostingInfo } from '../../../interfaces/cv/cv.interface';
+import {
+  BaseCvData,
+  CvSectionTitles,
+  CvTechnologies,
+  type SupportedCvLanguage,
+  type JobPostingInfo,
+} from '../../../interfaces/cv/cv.interface';
 import type { LlmMessage } from '../../../interfaces/classifier/classifier.interface';
 import { detectJobLanguage } from '../../../utils/language';
 import { COMPANY_NOT_INFORMED } from '../../../utils/defaults';
 
-export const SECTION_TITLES_BY_LANG: Record<SupportedCvLanguage, CvSectionTitles> = {
+export const SECTION_TITLES_BY_LANG: Record<
+  SupportedCvLanguage,
+  CvSectionTitles
+> = {
   pt: {
     summary: 'Resumo Profissional',
     experience: 'Experiência Profissional',
@@ -30,7 +39,10 @@ export const SECTION_TITLES_BY_LANG: Record<SupportedCvLanguage, CvSectionTitles
   },
 };
 
-export const TECH_LABELS_BY_LANG: Record<SupportedCvLanguage, Record<keyof CvTechnologies, string>> = {
+export const TECH_LABELS_BY_LANG: Record<
+  SupportedCvLanguage,
+  Record<keyof CvTechnologies, string>
+> = {
   pt: {
     languages: 'Linguagens',
     frontend: 'Frontend',
@@ -117,8 +129,21 @@ export function buildAtsCvOptimizationPrompt(
   baseCv: BaseCvData,
   jobInfo: JobPostingInfo,
 ): LlmMessage[] {
-  const { headline, summary, experience, projects, education, certifications, languages, technologies, techLabels, sectionTitles } = baseCv;
-  const targetLang = detectJobLanguage(`${jobInfo.title}\n${jobInfo.description}`);
+  const {
+    headline,
+    summary,
+    experience,
+    projects,
+    education,
+    certifications,
+    languages,
+    technologies,
+    techLabels,
+    sectionTitles,
+  } = baseCv;
+  const targetLang = detectJobLanguage(
+    `${jobInfo.title}\n${jobInfo.description}`,
+  );
   const targetLangDisplay = LANG_DISPLAY[targetLang];
   const strictTranslationDirective =
     targetLang === 'en'

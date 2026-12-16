@@ -89,7 +89,11 @@ describe('PlaywrightService', () => {
       goto: jest.fn().mockResolvedValue(undefined),
       evaluate: jest
         .fn()
-        .mockRejectedValueOnce(new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation'))
+        .mockRejectedValueOnce(
+          new Error(
+            'page.evaluate: Execution context was destroyed, most likely because of a navigation',
+          ),
+        )
         .mockResolvedValue(undefined),
       waitForLoadState: jest.fn().mockResolvedValue(undefined),
       waitForSelector: jest.fn().mockResolvedValue(undefined),
@@ -106,7 +110,9 @@ describe('PlaywrightService', () => {
       locOption: { label: 'Remoto', workplaceTypes: ['remote'] },
     });
 
-    expect(mockPage.waitForLoadState).toHaveBeenCalledWith('domcontentloaded', { timeout: 10000 });
+    expect(mockPage.waitForLoadState).toHaveBeenCalledWith('domcontentloaded', {
+      timeout: 10000,
+    });
     expect(mockPage.evaluate).toHaveBeenCalledTimes(2);
     expect(mockPage.close).toHaveBeenCalledTimes(1);
     expect(jobs).toHaveLength(1);
@@ -132,7 +138,9 @@ describe('PlaywrightService', () => {
       content: jest
         .fn()
         .mockRejectedValueOnce(
-          new Error('page.content: Unable to retrieve content because the page is navigating and changing the content.'),
+          new Error(
+            'page.content: Unable to retrieve content because the page is navigating and changing the content.',
+          ),
         )
         .mockResolvedValueOnce(html),
       close: jest.fn().mockResolvedValue(undefined),
@@ -148,7 +156,9 @@ describe('PlaywrightService', () => {
     });
 
     expect(mockPage.content).toHaveBeenCalledTimes(2);
-    expect(mockPage.waitForLoadState).toHaveBeenCalledWith('domcontentloaded', { timeout: 10000 });
+    expect(mockPage.waitForLoadState).toHaveBeenCalledWith('domcontentloaded', {
+      timeout: 10000,
+    });
     expect(mockPage.close).toHaveBeenCalledTimes(1);
     expect(jobs).toHaveLength(1);
     expect(jobs[0].title).toBe('Full-Stack Pleno');
