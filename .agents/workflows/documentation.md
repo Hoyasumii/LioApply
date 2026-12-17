@@ -38,8 +38,11 @@ src/
   │     ├── job-history/         # StoredJobRecord, JobToPersist (PostgreSQL history)
   │     └── JobCandidateInput/   # JobCandidateInput, NormalizedCandidateJob, JobIdentity
   ├── config/
-  │     └── job-config.service.ts# Declarative YAML/ENV search, profile & classifier configuration loader (Config Layer)
+  │     ├── job-config.service.ts    # Declarative YAML/ENV search, profile & classifier configuration loader (Config Layer)
+  │     └── lioapply-home.service.ts # Unified ~/.lioapply/ config.yaml, cv.yaml & browser-profile manager
   ├── services/
+  │     ├── agent/               # LioAgentService & AgentLlmService (autonomous tool-calling loop for CLI & WhatsApp)
+  │     ├── browser/             # StagehandBrowserService (Stagehand v4 local Chromium, Safe Login & agentic tools)
   │     ├── cv/                  # On-demand ATS CV optimization (CvConfigService, Multi-provider LLM, Typst PDF compiler,
   │     │                        #   JobPageMetadataService for job page fetching, cv-webhook.parser for /cv command parsing)
   │     ├── classifier/          # ClassifierService (orchestrator) + providers/ (Groq, Gemini, OpenRouter, Ollama, Jev)

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Autonomous Lio Agent (`LioAgentService` & `AgentLlmService`):** Conversational tool-calling loop across `groq`, `gemini`, `openrouter`, and `ollama` wired to both interactive CLI (`lioapply`) and WhatsApp (`/webhook/evolution`).
+- **Stagehand Browser Engine (`StagehandBrowserService`):** Local `@browserbasehq/stagehand` browser tools (`browser_safe_login`, `browser_navigate`, `browser_extract`, `browser_observe`, `browser_act`, `browser_upload`, `browser_screenshot`, `browser_close`) with persistent `userDataDir` and `SingletonLock` cleanup.
+- **Unified `~/.lioapply/` Home (`LioApplyHomeService`):** Centralized `config.yaml` (AI, profile, default sources including `linkedin`, `linkedin-posts`, `glassdoor`, `remotar`, `nerdin`, `google-dork`, browser, schedule) and `cv.yaml` with legacy migration.
+
 ### Changed
 - **Isolated `@lioapply/*` Package Builds:** Added `tsconfig.build.json` and standalone `./dist` + `dependencies` manifests for `@lioapply/core`, `@lioapply/providers`, `@lioapply/cv`, and `@lioapply/apply` (`pnpm run build:packages`).
 - **Migrated `@lioapply/mcp` to `LioApply/mcp` (#12):** Removed the embedded MCP server from `src/packages/mcp` and updated `lioapply mcp` (`src/cli/runner.ts`) to delegate to `@lioapply/mcp` (`npx -y @lioapply/mcp`).

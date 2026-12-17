@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { escapeWhatsappMarkdown as esc } from '../../utils/text';
+import { LioAgentService } from '../agent/lio-agent.service';
 import { ApplicationTrackingService } from '../applications/application-tracking.service';
 import { AutoApplyService } from '../apply/apply.service';
 import { CvOptimizationService } from '../cv/cv-optimization.service';
@@ -30,18 +31,12 @@ export class WhatsappCommandService {
     @Optional() private readonly whatsapp?: WhatsappService,
     @Optional() private readonly cvService?: CvOptimizationService,
     @Optional() private readonly autoApply?: AutoApplyService,
+    @Optional() private readonly agent?: LioAgentService,
   ) {}
 
   async handleWebhook(payload: Record<string, unknown>) {
     const webhook = parseEvolutionWebhook(payload);
     if (webhook.fromMe) return { status: 'ignored', reason: 'fromMe' };
-
-    const cmd = parseWhatsappBotCommand(webhook.text);
-    if (!cmd) {
-      return this.cvService
-        ? this.cvService.handleEvolutionWebhook(payload)
-        : { status: 'ignored', reason: 'CvOptimizationService unavailable' };
-    }
 
     const number = webhook.senderNumber || process.env.WHATSAPP_NUMBER;
     const instanceName =
@@ -52,6 +47,24 @@ export class WhatsappCommandService {
             .sendMessage({ instanceName, number, text, delay: 400 })
             .catch(() => undefined)
         : Promise.resolve();
+
+    const cmd = parseWhatsappBotCommand(webhook.text);
+    if (!cmd) {
+      if (webhook.text.trim().toLowerCase().startsWith('/cv')) {
+        return this.cvService
+          ? this.cvService.handleEvolutionWebhook(payload)
+          : { status: 'ignored', reason: 'CvOptimizationService unavailable' };
+      }
+      if (this.agent && webhook.text.trim()) {
+        const res = await this.agent.chat(
+          `wa:${number || 'default'}`,
+          webhook.text.trim(),
+        );
+        await reply(res.reply);
+        return { status: 'completed', command: 'agent', steps: res.steps };
+      }
+      return { status: 'ignored', reason: 'No matching command' };
+    }
 
     try {
       if (cmd.type === 'help') {

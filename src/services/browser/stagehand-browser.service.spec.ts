@@ -1,0 +1,68 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { LioApplyHomeService } from '../../config/lioapply-home.service';
+import { StagehandBrowserService } from './stagehand-browser.service';
+
+describe('StagehandBrowserService', () => {
+  let tmpDir: string;
+  let homeService: LioApplyHomeService;
+  let service: StagehandBrowserService;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lioapply-browser-test-'));
+    homeService = new LioApplyHomeService(tmpDir);
+    service = new StagehandBrowserService(homeService);
+  });
+
+  afterEach(async () => {
+    await service.onModuleDestroy();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('blocks SSRF internal URLs before launching Stagehand', async () => {
+    await expect(service.navigate('http://127.0.0.1:8080')).rejects.toThrow();
+    await expect(service.safeLogin('http://localhost:3000')).rejects.toThrow();
+  });
+
+  it('reuses session across navigate/extract/act/close with mocked Stagehand', async () => {
+    const mockPage = {
+      url: jest.fn().mockResolvedValue('https://example.com/jobs'),
+      goto: jest.fn().mockResolvedValue(undefined),
+      evaluate: jest.fn().mockResolvedValue('<html><title>Jobs</title></html>'),
+      title: jest.fn().mockResolvedValue('Jobs'),
+    };
+    const mockStagehand = {
+      browser: { context: { pages: jest.fn().mockResolvedValue([mockPage]) } },
+      extract: jest.fn().mockResolvedValue({ data: [{ title: 'Dev' }] }),
+      act: jest.fn().mockResolvedValue({ success: true }),
+      observe: jest.fn().mockResolvedValue([{ description: 'Apply button' }]),
+      close: jest.fn().mockResolvedValue(undefined),
+    };
+
+    const createSpy = jest
+      .spyOn(service as any, 'createStagehandInstance')
+      .mockResolvedValue(mockStagehand);
+
+    const nav = await service.navigate('https://example.com/jobs');
+    expect(nav.title).toBe('Jobs');
+    expect(nav.blockedGate).toBeNull();
+
+    // Omitting sessionId must reuse the active session instead of spawning a second Chrome on the same userDataDir
+    const nav2 = await service.navigate('https://example.com/jobs/2');
+    expect(nav2.sessionId).toBe(nav.sessionId);
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    const ext = await service.extract('Extract jobs', nav.sessionId);
+    expect(ext.data).toEqual([{ title: 'Dev' }]);
+
+    const obs = await service.observe('Find buttons', nav.sessionId);
+    expect(obs.actions).toEqual([{ description: 'Apply button' }]);
+
+    const act = await service.act('Click Apply', nav.sessionId);
+    expect(act.result).toEqual({ success: true });
+
+    expect(await service.closeSession(nav.sessionId)).toEqual({ closed: true });
+    expect(mockStagehand.close).toHaveBeenCalledTimes(1);
+  });
+});

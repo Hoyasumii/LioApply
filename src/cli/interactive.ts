@@ -119,10 +119,12 @@ function printCommands(): void {
       '  /cv                   Editar seu template de currículo (cv.base.yaml)',
       '  /cv <id|url|texto>    Gerar currículo ATS em PDF para uma vaga',
       '  /whatsapp_instance    Verificar/conectar a instância do WhatsApp (Evolution API)',
+      '  /login [url]          Abrir navegador local para Safe Login (ex.: LinkedIn)',
       '  /up                   Subir containers Docker (PostgreSQL + Evolution API)',
       '  /search               Executar busca e classificação de vagas agora',
       '  /help                 Mostrar esta lista de comandos',
       '  /exit                 Sair',
+      '  (ou digite qualquer mensagem em linguagem natural para conversar com o Lio)',
       '',
     ].join('\n'),
   );
@@ -215,6 +217,18 @@ async function handleProviderCommand(cwd: string): Promise<void> {
     modelInput || undefined,
     cwd,
   );
+  if (['groq', 'gemini', 'openrouter', 'ollama'].includes(chosen.id)) {
+    const { LioApplyHomeService } = await import('../config/lioapply-home.service.js');
+    const home = new LioApplyHomeService();
+    const current = home.readConfig();
+    home.updateConfig({
+      ai: {
+        ...current.ai,
+        provider: chosen.id as 'groq' | 'gemini' | 'openrouter' | 'ollama',
+        ...(modelInput ? { model: modelInput } : {}),
+      },
+    });
+  }
   process.stdout.write(
     `✅ Provider "${chosen.id}" salvo em ${envPath} e ${configPath}.\n`,
   );
@@ -354,6 +368,11 @@ async function runFirstRunCheck(cwd: string): Promise<void> {
     cwd,
   );
   const env = readEnvFile(envResult.path);
+  for (const [key, val] of Object.entries(env)) {
+    if (val && !process.env[key]) {
+      process.env[key] = val;
+    }
+  }
   const evolutionUrl =
     env.EVOLUTION_API_URL || env.evolutionApiUrl || 'http://localhost:8080';
 
@@ -408,6 +427,25 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
     ? '\x1b[36mlioapply>\x1b[0m '
     : 'lioapply> ';
 
+  const cliHolder: {
+    agent?: import('../services/agent/lio-agent.service.js').LioAgentService;
+    browser?: import('../services/browser/stagehand-browser.service.js').StagehandBrowserService;
+  } = {};
+
+  const getCliAgent = async () => {
+    if (!cliHolder.agent) {
+      const { LioApplyHomeService } = await import('../config/lioapply-home.service.js');
+      const { AgentLlmService } = await import('../services/agent/agent-llm.service.js');
+      const { StagehandBrowserService } = await import('../services/browser/stagehand-browser.service.js');
+      const { LioAgentService } = await import('../services/agent/lio-agent.service.js');
+      const home = new LioApplyHomeService();
+      const browser = new StagehandBrowserService(home);
+      cliHolder.browser = browser;
+      cliHolder.agent = new LioAgentService(home, new AgentLlmService(home), browser);
+    }
+    return cliHolder.agent;
+  };
+
   while (true) {
     const raw = await askLine(promptLabel);
     if (!raw) continue;
@@ -422,6 +460,7 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
       cmd === 'exit' ||
       cmd === 'quit'
     ) {
+      await cliHolder.browser?.onModuleDestroy();
       process.stdout.write('Até mais! 👋\n');
       break;
     }
@@ -450,9 +489,30 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
       await executeCliCommand({ command: 'search' });
       continue;
     }
+    if (cmd === '/login') {
+      const { LioApplyHomeService } = await import('../config/lioapply-home.service.js');
+      const { StagehandBrowserService } = await import('../services/browser/stagehand-browser.service.js');
+      const browser = new StagehandBrowserService(new LioApplyHomeService());
+      const res = await browser.safeLogin(arg || undefined);
+      process.stdout.write(`🔐 ${res.message}\n`);
+      continue;
+    }
 
-    process.stdout.write(
-      `Comando não reconhecido: "${cmdRaw}". Digite /help para ver as opções.\n`,
-    );
+    if (raw.startsWith('/')) {
+      process.stdout.write(
+        `Comando não reconhecido: "${cmdRaw}". Digite /help para ver as opções.\n`,
+      );
+      continue;
+    }
+
+    try {
+      const agent = await getCliAgent();
+      const res = await agent.chat('cli', raw);
+      process.stdout.write(`\n🤖 Lio: ${res.reply}\n\n`);
+    } catch (err) {
+      process.stdout.write(
+        `❌ Erro no agente: ${err instanceof Error ? err.message : String(err)}\n`,
+      );
+    }
   }
 }

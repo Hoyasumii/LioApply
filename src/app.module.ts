@@ -10,9 +10,13 @@ import { ApplicationRepository } from './repositories/application.repository';
 import { JobHistoryRepository } from './repositories/job-history.repository';
 import { LioApplyCoreModule } from '@lioapply/core';
 import { LioApplyCvModule, typstCvEngine } from '@lioapply/cv';
+import { LioApplyHomeService } from './config/lioapply-home.service';
+import { AgentLlmService } from './services/agent/agent-llm.service';
+import { LioAgentService } from './services/agent/lio-agent.service';
 import { ApplicationTrackingService } from './services/applications/application-tracking.service';
 import { EmailSyncService } from './services/applications/email-sync.service';
 import { AutoApplyService } from './services/apply/apply.service';
+import { StagehandBrowserService } from './services/browser/stagehand-browser.service';
 import { CvOptimizationService } from './services/cv/cv-optimization.service';
 import { JobPageMetadataService } from './services/cv/job-page-metadata.service';
 
@@ -41,6 +45,10 @@ import { JobPageMetadataService } from './services/cv/job-page-metadata.service'
     AutoApplyService,
     CvOptimizationService,
     JobPageMetadataService,
+    LioApplyHomeService,
+    StagehandBrowserService,
+    AgentLlmService,
+    LioAgentService,
   ],
 })
 export class AppModule {}

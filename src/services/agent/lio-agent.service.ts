@@ -1,0 +1,437 @@
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { LioApplyHomeService } from '../../config/lioapply-home.service';
+import {
+  AgentMessage,
+  AgentRunResult,
+  AgentTool,
+} from '../../interfaces/agent/agent.interface';
+import {
+  CreateApplicationDto,
+  UpdateApplicationDto,
+} from '../../interfaces/applications/application.interface';
+import { ApplicationRepository } from '../../repositories/application.repository';
+import { ApplicationTrackingService } from '../applications/application-tracking.service';
+import { StagehandBrowserService } from '../browser/stagehand-browser.service';
+import { CvOptimizationService } from '../cv/cv-optimization.service';
+import { AgentLlmService } from './agent-llm.service';
+
+const MAX_AGENT_STEPS = 12;
+const MAX_HISTORY_MESSAGES = 30;
+
+interface AgentSessionState {
+  messages: AgentMessage[];
+  pending?: {
+    toolCallId: string;
+    toolName: string;
+    arguments: Record<string, any>;
+  };
+}
+
+@Injectable()
+export class LioAgentService {
+  private readonly logger = new Logger(LioAgentService.name);
+  private readonly tools = new Map<string, AgentTool>();
+  private readonly sessions = new Map<string, AgentSessionState>();
+  private readonly fallbackTracking: ApplicationTrackingService;
+
+  constructor(
+    private readonly homeService: LioApplyHomeService,
+    private readonly llm: AgentLlmService,
+    private readonly browser: StagehandBrowserService,
+    @Optional() private readonly cvService?: CvOptimizationService,
+    @Optional() private readonly trackingService?: ApplicationTrackingService,
+  ) {
+    this.fallbackTracking = new ApplicationTrackingService(
+      new ApplicationRepository(this.homeService.getPaths().applicationsFile),
+    );
+    this.registerDefaultTools();
+  }
+
+  registerTool(tool: AgentTool): void {
+    this.tools.set(tool.name, tool);
+  }
+
+  listTools(): AgentTool[] {
+    return Array.from(this.tools.values());
+  }
+
+  clearSession(sessionId: string): void {
+    this.sessions.delete(sessionId);
+  }
+
+  async chat(sessionId: string, userMessage: string): Promise<AgentRunResult> {
+    const session = this.getOrCreateSession(sessionId);
+
+    if (session.pending) {
+      const normalized = userMessage.trim().toLowerCase();
+      const confirmed = ['s', 'sim', 'y', 'yes', 'confirmar', 'confirmo'].includes(
+        normalized,
+      );
+      const cancelled = ['n', 'nao', 'não', 'no', 'cancelar', 'cancela'].includes(
+        normalized,
+      );
+      if (confirmed || cancelled) {
+        const pending = session.pending;
+        session.pending = undefined;
+        const output = confirmed
+          ? await this.executeToolSafely(pending.toolName, pending.arguments)
+          : JSON.stringify({ cancelled: true, reason: 'Cancelado pelo usuário.' });
+        session.messages.push({
+          role: 'tool',
+          toolCallId: pending.toolCallId,
+          name: pending.toolName,
+          content: output,
+        });
+        return this.runLoop(session);
+      }
+      session.pending = undefined;
+    }
+
+    session.messages.push({ role: 'user', content: userMessage });
+    return this.runLoop(session);
+  }
+
+  private async runLoop(session: AgentSessionState): Promise<AgentRunResult> {
+    const systemPrompt = this.buildSystemPrompt();
+    let steps = 0;
+
+    while (steps < MAX_AGENT_STEPS) {
+      steps += 1;
+      const trimmedHistory = session.messages.slice(-MAX_HISTORY_MESSAGES);
+      const turn = await this.llm.generateTurn(
+        [{ role: 'system', content: systemPrompt }, ...trimmedHistory],
+        this.listTools(),
+      );
+
+      if (!turn.toolCalls.length) {
+        const reply = turn.content || 'Pronto.';
+        session.messages.push({ role: 'assistant', content: reply });
+        return { reply, steps };
+      }
+
+      session.messages.push({
+        role: 'assistant',
+        content: turn.content || '',
+        toolCalls: turn.toolCalls,
+      });
+
+      for (const tc of turn.toolCalls) {
+        const tool = this.tools.get(tc.name);
+        if (tool?.requiresConfirmation) {
+          session.pending = {
+            toolCallId: tc.id,
+            toolName: tc.name,
+            arguments: tc.arguments,
+          };
+          const preview = `Confirma executar **${tc.name}** com ${JSON.stringify(tc.arguments)}? (sim/não)`;
+          session.messages.push({ role: 'assistant', content: preview });
+          return {
+            reply: preview,
+            steps,
+            pendingConfirmation: {
+              toolName: tc.name,
+              arguments: tc.arguments,
+            },
+          };
+        }
+
+        const result = await this.executeToolSafely(tc.name, tc.arguments);
+        session.messages.push({
+          role: 'tool',
+          toolCallId: tc.id,
+          name: tc.name,
+          content: result,
+        });
+      }
+    }
+
+    const fallbackReply =
+      'Atingi o limite máximo de passos para esta solicitação. Pode detalhar o próximo passo?';
+    session.messages.push({ role: 'assistant', content: fallbackReply });
+    return { reply: fallbackReply, steps };
+  }
+
+  private async executeToolSafely(
+    name: string,
+    args: Record<string, any>,
+  ): Promise<string> {
+    const tool = this.tools.get(name);
+    if (!tool) return JSON.stringify({ error: `Tool desconhecida: ${name}` });
+    try {
+      const res = await tool.execute(args || {});
+      return JSON.stringify(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Erro na tool ${name}: ${msg}`);
+      return JSON.stringify({ error: msg });
+    }
+  }
+
+  private getOrCreateSession(sessionId: string): AgentSessionState {
+    if (!this.sessions.has(sessionId)) {
+      this.sessions.set(sessionId, { messages: [] });
+    }
+    return this.sessions.get(sessionId)!;
+  }
+
+  private buildSystemPrompt(): string {
+    const cfg = this.homeService.readConfig();
+    const hasCv = Boolean(this.homeService.readCvYaml());
+    const activeSources = cfg.sources
+      .filter((s) => s.enabled)
+      .map((s) => `${s.id} (${s.url || s.type})`)
+      .join(', ');
+
+    return [
+      'Você é o Lio, agente autônomo de carreira do LioApply.',
+      'Você ajuda o usuário a configurar seu perfil/currículo, buscar vagas de forma agêntica usando o navegador Stagehand, adaptar currículos ATS e aplicar para vagas com segurança.',
+      `Estado atual: onboarded=${cfg.onboarded}, cvConfigurado=${hasCv}, fontesAtivas=[${activeSources}], perfil=${JSON.stringify(cfg.profile)}.`,
+      !cfg.onboarded
+        ? 'ONBOARDING PENDENTE: Pergunte de forma objetiva quais cargos/stack/modalidade o usuário busca e peça seu currículo atual para estruturar e salvar via config_update (com onboarded: true) e cv_update. Ofereça também browser_safe_login se quiser logar no LinkedIn localmente.'
+        : 'Use config_update/cv_update sempre que o usuário pedir para alterar preferências, sites ou currículo.',
+      'NUNCA tente contornar CAPTCHA, 2FA ou login bloqueado. Para links de vagas, use browser_navigate + browser_extract antes de chamar optimize_cv.',
+    ].join('\n');
+  }
+
+  private registerDefaultTools(): void {
+    const tracking = this.trackingService || this.fallbackTracking;
+
+    this.registerTool({
+      name: 'config_read',
+      description: 'Lê a configuração atual do Lio (~/.lioapply/config.yaml).',
+      parameters: { type: 'object', properties: {} },
+      execute: async () => this.homeService.readConfig(),
+    });
+
+    this.registerTool({
+      name: 'config_update',
+      description:
+        'Atualiza ~/.lioapply/config.yaml (onboarded, profile, sources, ai, browser, schedule).',
+      parameters: {
+        type: 'object',
+        properties: {
+          onboarded: { type: 'boolean' },
+          profile: { type: 'object' },
+          sources: { type: 'array', items: { type: 'object' } },
+          browser: { type: 'object' },
+          schedule: { type: 'object' },
+        },
+      },
+      execute: async (args) => this.homeService.updateConfig(args),
+    });
+
+    this.registerTool({
+      name: 'cv_read',
+      description: 'Lê o currículo base atual (~/.lioapply/cv.yaml).',
+      parameters: { type: 'object', properties: {} },
+      execute: async () => ({ cv: this.homeService.readCvYaml() }),
+    });
+
+    this.registerTool({
+      name: 'cv_update',
+      description: 'Salva ou atualiza o currículo base estruturado em ~/.lioapply/cv.yaml.',
+      parameters: {
+        type: 'object',
+        properties: { cv: { type: 'object' } },
+        required: ['cv'],
+      },
+      execute: async (args) => ({
+        savedTo: this.homeService.updateCvYaml(args.cv || {}),
+      }),
+    });
+
+    this.registerTool({
+      name: 'browser_safe_login',
+      description:
+        'Somente quando o usuário pedir login manual: abre o navegador local visível com perfil persistente (~/.lioapply/browser-profile) para login seguro.',
+      parameters: {
+        type: 'object',
+        properties: { url: { type: 'string' } },
+      },
+      execute: async (args) => this.browser.safeLogin(args.url),
+    });
+
+    this.registerTool({
+      name: 'browser_navigate',
+      description: 'Navega para uma URL usando Stagehand e retorna título e eventuais bloqueios.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string' },
+          sessionId: { type: 'string' },
+        },
+        required: ['url'],
+      },
+      execute: async (args) => this.browser.navigate(args.url, args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'browser_extract',
+      description: 'Extrai dados estruturados da página atual via Stagehand.',
+      parameters: {
+        type: 'object',
+        properties: {
+          instruction: { type: 'string' },
+          sessionId: { type: 'string' },
+        },
+        required: ['instruction'],
+      },
+      execute: async (args) =>
+        this.browser.extract(args.instruction, args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'browser_observe',
+      description: 'Lista elementos/ações interativas da página atual via Stagehand.',
+      parameters: {
+        type: 'object',
+        properties: {
+          instruction: { type: 'string' },
+          sessionId: { type: 'string' },
+        },
+      },
+      execute: async (args) =>
+        this.browser.observe(args.instruction, args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'browser_act',
+      description: 'Executa uma ação no navegador via Stagehand em linguagem natural.',
+      parameters: {
+        type: 'object',
+        properties: {
+          instruction: { type: 'string' },
+          sessionId: { type: 'string' },
+        },
+        required: ['instruction'],
+      },
+      execute: async (args) => this.browser.act(args.instruction, args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'browser_upload',
+      description: 'Faz upload de arquivo (ex.: PDF do CV) em um input file da página.',
+      parameters: {
+        type: 'object',
+        properties: {
+          filePath: { type: 'string' },
+          selector: { type: 'string' },
+          sessionId: { type: 'string' },
+        },
+        required: ['filePath'],
+      },
+      execute: async (args) =>
+        this.browser.uploadFile(args.filePath, args.selector, args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'browser_screenshot',
+      description: 'Captura screenshot da página atual para revisão.',
+      parameters: {
+        type: 'object',
+        properties: {
+          fileName: { type: 'string' },
+          sessionId: { type: 'string' },
+        },
+      },
+      execute: async (args) =>
+        this.browser.screenshot(args.fileName, args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'browser_close',
+      description: 'Encerra a sessão do navegador Stagehand.',
+      parameters: {
+        type: 'object',
+        properties: { sessionId: { type: 'string' } },
+      },
+      execute: async (args) => this.browser.closeSession(args.sessionId),
+    });
+
+    this.registerTool({
+      name: 'optimize_cv',
+      description: 'Gera currículo ATS em PDF (Typst) adaptado para uma vaga.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          company: { type: 'string' },
+          description: { type: 'string' },
+        },
+        required: ['title', 'description'],
+      },
+      execute: async (args) => {
+        if (!this.cvService) {
+          throw new Error('CvOptimizationService indisponível neste contexto.');
+        }
+        const res = await this.cvService.optimizeForJobInput({
+          title: String(args.title || 'Vaga'),
+          company: args.company ? String(args.company) : undefined,
+          description: String(args.description || ''),
+        });
+        return {
+          fileName: res.fileName,
+          pdfSizeBytes: res.pdfBuffer.length,
+          evaluation: res.evaluation,
+        };
+      },
+    });
+
+    this.registerTool({
+      name: 'list_applications',
+      description: 'Lista candidaturas rastreadas e resumo do funil.',
+      parameters: {
+        type: 'object',
+        properties: {
+          status: { type: 'string' },
+          includeEvents: { type: 'boolean' },
+        },
+      },
+      execute: async (args) =>
+        tracking.listApplications({
+          status: args.status,
+          includeEvents: Boolean(args.includeEvents),
+        }),
+    });
+
+    this.registerTool({
+      name: 'track_application',
+      description: 'Registra ou atualiza uma candidatura no funil.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          company: { type: 'string' },
+          url: { type: 'string' },
+          status: { type: 'string' },
+          notes: { type: 'string' },
+        },
+      },
+      execute: async (args) =>
+        tracking.trackApplication({
+          ...CreateApplicationDto.validate(args),
+          source: 'manual',
+        }),
+    });
+
+    this.registerTool({
+      name: 'update_application_status',
+      description: 'Atualiza status ou notas de uma candidatura.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'number' },
+          status: { type: 'string' },
+          notes: { type: 'string' },
+          summary: { type: 'string' },
+        },
+        required: ['id'],
+      },
+      execute: async (args) =>
+        tracking.updateApplication(Number(args.id), {
+          ...UpdateApplicationDto.validate(args),
+          source: 'manual',
+        }),
+    });
+  }
+}
