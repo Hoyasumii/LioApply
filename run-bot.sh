@@ -19,21 +19,39 @@ fi
 
 LOG_FILE="$PROJECT_DIR/cron.log"
 LISTENER_LOG="$PROJECT_DIR/listener.log"
+PID_FILE="$PROJECT_DIR/.lioapply-daemon.pid"
+DAEMON_PATTERN="^node .*dist/(main|cli)\.js (--listen|start)$"
 
 # Função para garantir que o daemon unificado (`dist/cli.js start`) esteja rodando
 ensure_daemon() {
     local force_restart="${1:-false}"
 
     if [ "$force_restart" = "true" ]; then
-        pkill -f "dist/(main|cli).*(--listen|start)" 2>/dev/null || true
+        if [ -f "$PID_FILE" ]; then
+            OLD_PID=$(cat "$PID_FILE" 2>/dev/null || true)
+            if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+                kill "$OLD_PID" 2>/dev/null || true
+                for _ in 1 2 3 4 5; do
+                    kill -0 "$OLD_PID" 2>/dev/null || break
+                    sleep 1
+                done
+                kill -9 "$OLD_PID" 2>/dev/null || true
+            fi
+            rm -f "$PID_FILE"
+        fi
+        pkill -f "$DAEMON_PATTERN" 2>/dev/null || true
         for _ in 1 2 3 4 5; do
-            pgrep -f "dist/(main|cli).*(--listen|start)" > /dev/null 2>&1 || break
+            pgrep -f "$DAEMON_PATTERN" > /dev/null 2>&1 || break
             sleep 1
         done
-        pkill -9 -f "dist/(main|cli).*(--listen|start)" 2>/dev/null || true
+        pkill -9 -f "$DAEMON_PATTERN" 2>/dev/null || true
     fi
 
-    if ! pgrep -f "dist/(main|cli).*(--listen|start)" > /dev/null 2>&1; then
+    if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null; then
+        return 0
+    fi
+
+    if ! pgrep -f "$DAEMON_PATTERN" > /dev/null 2>&1; then
         # Descobre o IP do gateway Docker para a Evolution API conseguir chamar o host
         GATEWAY_IP=$(docker inspect evolution_api --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' 2>/dev/null | head -n 1 || true)
         if [ -z "$GATEWAY_IP" ]; then
@@ -42,7 +60,8 @@ ensure_daemon() {
         export WEBHOOK_HOST_IP="$GATEWAY_IP"
 
         echo "🤖 [$(date '+%Y-%m-%d %H:%M:%S')] Iniciando daemon LioApply (WhatsApp + /board + cron agêntico, Gateway: $WEBHOOK_HOST_IP)..." >> "$LISTENER_LOG"
-        nohup node "$PROJECT_DIR/dist/cli.js" start >> "$LISTENER_LOG" 2>&1 &
+        nohup node "$PROJECT_DIR/dist/cli.js" start >> "$LISTENER_LOG" 2>&1 < /dev/null &
+        echo $! > "$PID_FILE"
     fi
 }
 

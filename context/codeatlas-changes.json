@@ -610,6 +610,17 @@
         "description": "Consolidated api and webhook services into a single always-on lioapply container running node dist/cli start with persistent lioapply_data volume.",
         "timestamp": "2026-12-19T04:16:13.765Z"
       }
+    },
+    {
+      "graphType": "Code",
+      "id": "7af0e003-74f7-4ca3-97a3-f480d3352290",
+      "type": "code_change",
+      "data": {
+        "file": "run-bot.sh",
+        "agentThought": "bug",
+        "description": "Fixed pkill -f self-kill (SIGTERM 143) during SSH deploy by anchoring the pattern to ^node .*dist/(main|cli)\\.js (--listen|start)$ and adding .lioapply-daemon.pid tracking.",
+        "timestamp": "2026-12-19T04:41:03.517Z"
+      }
     }
   ],
   "edges": [
@@ -886,6 +897,11 @@
     {
       "from": "5087fde4-1a14-425f-a5ba-683384c687bc",
       "to": "docker-compose.yml",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "7af0e003-74f7-4ca3-97a3-f480d3352290",
+      "to": "run-bot.sh",
       "type": "MODIFIES"
     }
   ]
