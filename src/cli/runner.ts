@@ -166,7 +166,8 @@ export async function executeCliCommand(
   const logger = new Logger('Bootstrap');
 
   if (parsed.command === 'mcp') {
-    // Protect stdout strictly for JSON-RPC 2.0 MCP messages.
+    // Protect stdout strictly for JSON-RPC 2.0 MCP messages and run standalone without PostgreSQL.
+    process.env.LIOAPPLY_MCP_MODE = '1';
     console.log = (...args: unknown[]) => console.error(...args);
     const mcpApp = await NestFactory.createApplicationContext(AppModule, {
       logger: createStderrLogger(),

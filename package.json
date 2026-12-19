@@ -1,6 +1,6 @@
 {
   "name": "lioapply",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "LioApply — Open-source autonomous AI career agent with Stagehand browsing, native MCP server, System-One semantic filtering, and ATS resume tailoring via Typst & WhatsApp",
   "author": "",
   "license": "AGPL-3.0-only",

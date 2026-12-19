@@ -43,9 +43,20 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
   private db: NodePgDatabase<{ sentJobs: typeof sentJobs }>;
 
   async onModuleInit() {
+    const conn = (
+      process.env.DATABASE_URL ||
+      process.env.DATABASE_CONNECTION_URI ||
+      ''
+    ).trim();
+    if (!conn || process.env.LIOAPPLY_MCP_MODE === '1') {
+      this.logger.debug(
+        'DATABASE_URL ausente (ou modo MCP standalone) — JobHistoryRepository desativado sem PostgreSQL.',
+      );
+      return;
+    }
+
     this.pool = new Pool({
-      connectionString:
-        process.env.DATABASE_URL || process.env.DATABASE_CONNECTION_URI,
+      connectionString: conn,
       connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000,
     });

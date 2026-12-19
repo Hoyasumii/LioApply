@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-19
+
+### Fixed
+- **Standalone MCP Startup Without PostgreSQL:** Skipped PostgreSQL connection in `JobHistoryRepository.onModuleInit()` when `DATABASE_URL` / `DATABASE_CONNECTION_URI` are absent or `LIOAPPLY_MCP_MODE=1` (set automatically by `lioapply mcp`), allowing `npx -y lioapply mcp` to start with zero database dependencies.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added
