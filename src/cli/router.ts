@@ -44,6 +44,9 @@ export function parseCliArgs(
   if (first === 'mcp' || args.includes('--mcp')) {
     return { command: 'mcp' };
   }
+  if (first === 'start' || first === 'daemon') {
+    return { command: 'start' };
+  }
   if (first === 'listen' || args.includes('--listen')) {
     return { command: 'listen' };
   }
@@ -107,17 +110,18 @@ export function readPackageVersion(): string {
 
 export function formatHelpText(version: string): string {
   return [
-    `LioApply v${version} — AI Job Scraping, ATS CV Tailoring & AutoApply CLI`,
+    `LioApply v${version} — Autonomous AI Career Agent, ATS CV Tailoring & MCP CLI`,
     '',
     'Uso:',
     '  lioapply                      Inicia o modo interativo de onboarding e comandos (/provider, /cv, /whatsapp_instance)',
     '  lioapply <comando> [opções]',
     '',
     'Comandos:',
-    '  search                        Executa o pipeline one-shot de busca e classificação de vagas',
+    '  start                         Inicia o daemon do agente (webhook WhatsApp, /board e cron de busca agêntica)',
+    '  search                        Executa uma busca agêntica one-shot com Stagehand',
     '  cv <id|url|descrição>         Gera currículo ATS personalizado em PDF via Typst',
-    '  apply <id|url> [--confirm]    Prepara candidatura (dry-run; use --confirm para enviar)',
-    '  listen                        Inicia o servidor HTTP (/health, /board, /webhook/evolution)',
+    '  apply <id|url> [--confirm]    Delega candidatura ao agente Lio (Stagehand)',
+    '  listen                        Inicia o servidor HTTP (/health, /board, /webhook/evolution) e cron do agente',
     '  mcp                           Inicia o servidor Model Context Protocol (JSON-RPC 2.0 stdio)',
     '',
     'Opções globais:',

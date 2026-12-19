@@ -23,7 +23,9 @@ describe('CLI Router (parseCliArgs)', () => {
     expect(parseCliArgs(['version'])).toEqual({ command: 'version' });
   });
 
-  it('parses search, listen, and mcp subcommands and legacy flags', () => {
+  it('parses start, daemon, search, listen, and mcp subcommands and legacy flags', () => {
+    expect(parseCliArgs(['start'])).toEqual({ command: 'start' });
+    expect(parseCliArgs(['daemon'])).toEqual({ command: 'start' });
     expect(parseCliArgs(['search'])).toEqual({ command: 'search' });
     expect(parseCliArgs(['listen'])).toEqual({ command: 'listen' });
     expect(parseCliArgs(['--listen'])).toEqual({ command: 'listen' });

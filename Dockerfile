@@ -67,4 +67,4 @@ COPY --from=build /usr/src/app/cv.base*.yaml ./
 
 EXPOSE 3000
 
-CMD ["node", "dist/main"]
+CMD ["node", "dist/cli", "start"]

@@ -25,6 +25,12 @@ interface AgentSessionState {
     toolName: string;
     arguments: Record<string, any>;
   };
+  pendingHandoff?: {
+    handoffId: string;
+    sessionId: string;
+    toolCallId: string;
+    toolName: string;
+  };
 }
 
 @Injectable()
@@ -61,6 +67,39 @@ export class LioAgentService {
 
   async chat(sessionId: string, userMessage: string): Promise<AgentRunResult> {
     const session = this.getOrCreateSession(sessionId);
+
+    if (session.pendingHandoff) {
+      const normalized = userMessage.trim().toLowerCase();
+      const ready = [
+        'pronto',
+        'continuar',
+        'continue',
+        'ok',
+        'feito',
+        'done',
+        'voltei',
+        's',
+        'sim',
+      ].includes(normalized);
+      if (ready) {
+        const h = session.pendingHandoff;
+        session.pendingHandoff = undefined;
+        const resumed = await this.browser.resumeAfterHandoff(
+          h.handoffId,
+          h.sessionId,
+        );
+        session.messages.push({
+          role: 'tool',
+          toolCallId: h.toolCallId,
+          name: h.toolName,
+          content: JSON.stringify({
+            handoffCompleted: true,
+            ...resumed,
+          }),
+        });
+        return this.runLoop(session);
+      }
+    }
 
     if (session.pending) {
       const normalized = userMessage.trim().toLowerCase();
@@ -136,6 +175,28 @@ export class LioAgentService {
         }
 
         const result = await this.executeToolSafely(tc.name, tc.arguments);
+        try {
+          const parsed = JSON.parse(result) as Record<string, any>;
+          if (parsed?.handoffUrl && parsed?.handoffId) {
+            session.pendingHandoff = {
+              handoffId: String(parsed.handoffId),
+              sessionId: String(parsed.sessionId || ''),
+              toolCallId: tc.id,
+              toolName: tc.name,
+            };
+            const handoffMsg = [
+              `🔐 **Intervenção manual necessária** (${parsed.blockedGate || 'CAPTCHA/Challenge'})`,
+              `• Página: ${parsed.url || ''}`,
+              `• Assuma o controle do navegador aqui: ${parsed.handoffUrl}`,
+              'Resolva a verificação/login, clique em **"Concluí — Devolver controle ao Lio"** e responda **`pronto`** aqui para eu continuar.',
+            ].join('\n');
+            session.messages.push({ role: 'assistant', content: handoffMsg });
+            return { reply: handoffMsg, steps };
+          }
+        } catch {
+          // Non-JSON tool output
+        }
+
         session.messages.push({
           role: 'tool',
           toolCallId: tc.id,
@@ -190,6 +251,7 @@ export class LioAgentService {
         ? 'ONBOARDING PENDENTE: Pergunte de forma objetiva quais cargos/stack/modalidade o usuário busca e peça seu currículo atual para estruturar e salvar via config_update (com onboarded: true) e cv_update. Ofereça também browser_safe_login se quiser logar no LinkedIn localmente.'
         : 'Use config_update/cv_update sempre que o usuário pedir para alterar preferências, sites ou currículo.',
       'NUNCA tente contornar CAPTCHA, 2FA ou login bloqueado. Para links de vagas, use browser_navigate + browser_extract antes de chamar optimize_cv.',
+      'Você pode ativar, pausar ou alterar o cron da busca agêntica automática (ex.: "0 9,18 * * *") e notificações no WhatsApp via config_update (campo schedule). O daemon recarrega o agendamento em tempo real.',
     ].join('\n');
   }
 

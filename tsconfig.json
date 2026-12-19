@@ -14,13 +14,6 @@
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
-    "paths": {
-      "@lioapply/core": ["src/packages/core"],
-      "@lioapply/providers": ["src/packages/providers"],
-      "@lioapply/providers/*": ["src/packages/providers/*"],
-      "@lioapply/cv": ["src/packages/cv"],
-      "@lioapply/apply": ["src/packages/apply"]
-    },
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,

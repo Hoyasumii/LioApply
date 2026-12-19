@@ -436,10 +436,11 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
     if (!cliHolder.agent) {
       const { LioApplyHomeService } = await import('../config/lioapply-home.service.js');
       const { AgentLlmService } = await import('../services/agent/agent-llm.service.js');
+      const { BrowserHandoffService } = await import('../services/browser/browser-handoff.service.js');
       const { StagehandBrowserService } = await import('../services/browser/stagehand-browser.service.js');
       const { LioAgentService } = await import('../services/agent/lio-agent.service.js');
       const home = new LioApplyHomeService();
-      const browser = new StagehandBrowserService(home);
+      const browser = new StagehandBrowserService(home, new BrowserHandoffService());
       cliHolder.browser = browser;
       cliHolder.agent = new LioAgentService(home, new AgentLlmService(home), browser);
     }

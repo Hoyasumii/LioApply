@@ -30,6 +30,7 @@ describe('LioAgentService', () => {
       uploadFile: jest.fn(),
       screenshot: jest.fn(),
       closeSession: jest.fn(),
+      resumeAfterHandoff: jest.fn(),
     };
     agent = new LioAgentService(
       homeService,
@@ -107,5 +108,45 @@ describe('LioAgentService', () => {
     const second = await agent.chat('wa:1', 'sim');
     expect(submitExec).toHaveBeenCalledWith({ id: 1 });
     expect(second.reply).toBe('Executado após confirmação!');
+  });
+
+  it('pauses on CAPTCHA handoffUrl and resumes after user replies pronto', async () => {
+    (mockBrowser.navigate as jest.Mock).mockResolvedValueOnce({
+      sessionId: 's1',
+      url: 'https://www.google.com/sorry/index',
+      title: 'Sorry',
+      blockedGate: 'captcha: CAPTCHA detectado',
+      handoffId: 'h1',
+      handoffUrl: 'http://127.0.0.1:45678/handoff/abc',
+    });
+    (mockBrowser.resumeAfterHandoff as jest.Mock).mockResolvedValueOnce({
+      sessionId: 's1',
+      url: 'https://www.google.com/search?q=react',
+      title: 'Google Search',
+      blockedGate: null,
+    });
+
+    mockLlm.generateTurn
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          {
+            id: 'c1',
+            name: 'browser_navigate',
+            arguments: { url: 'https://www.google.com/search?q=react' },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        content: 'CAPTCHA resolvido! Encontrei 3 vagas de React.',
+        toolCalls: [],
+      });
+
+    const paused = await agent.chat('cli', 'Busque vagas de React');
+    expect(paused.reply).toContain('http://127.0.0.1:45678/handoff/abc');
+
+    const resumed = await agent.chat('cli', 'pronto');
+    expect(mockBrowser.resumeAfterHandoff).toHaveBeenCalledWith('h1', 's1');
+    expect(resumed.reply).toContain('Encontrei 3 vagas de React');
   });
 });

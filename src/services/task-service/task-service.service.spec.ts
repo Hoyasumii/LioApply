@@ -1,15 +1,25 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { TaskService } from './task-service.service';
-import { WhatsappService } from '../whatsapp-service/whatsapp-service.service';
+import { LioApplyHomeService } from '../../config/lioapply-home.service';
 import { JobHistoryRepository } from '../../repositories/job-history.repository';
+import { JobDeduplicationService } from '../../utils/deduplication';
+import { AllProvidersExhaustedError } from '../../utils/provider-fallback';
+import { LioAgentService } from '../agent/lio-agent.service';
+import { ClassifierService } from '../classifier/classifier.service';
+import { WhatsappService } from '../whatsapp-service/whatsapp-service.service';
 import { JobDigestFormatter } from './job-digest.formatter';
-import { LIOAPPLY_INSTANCE } from '@lioapply/core';
+import { TaskService } from './task-service.service';
 
 describe('TaskService', () => {
   let service: TaskService;
   let mockBotService: { sendMessage: jest.Mock };
   let mockHistoryRepository: { getRecentJobs: jest.Mock; save: jest.Mock };
-  let mockLioApply: { searchAndClassify: jest.Mock };
+  let mockAgent: { chat: jest.Mock };
+  let mockClassifier: {
+    getActiveProviderName: jest.Mock;
+    evaluateJobsBatch: jest.Mock;
+    getLastExhaustedError: jest.Mock;
+  };
+  let mockHomeService: { readConfig: jest.Mock };
 
   beforeEach(async () => {
     process.env.INSTANCE_NAME = 'test-instance';
@@ -25,22 +35,54 @@ describe('TaskService', () => {
         .mockResolvedValue([{ id: 42, url: 'https://example.com/job/1' }]),
     };
 
-    mockLioApply = {
-      searchAndClassify: jest.fn().mockResolvedValue({
-        rawCount: 5,
-        uniqueCandidates: [],
-        approvedJobs: [
+    mockAgent = {
+      chat: jest.fn().mockResolvedValue({
+        steps: 3,
+        reply: JSON.stringify([
           {
             title: 'Desenvolvedor Node.js Pleno',
             company: 'LioApply',
-            score: 90,
-            reason: 'Aprovada',
             url: 'https://example.com/job/1',
             description: 'Node.js, TypeScript, NestJS',
-            previewText: 'Node.js, TypeScript, NestJS',
+          },
+          {
+            title: 'Desenvolvedor Node.js Pleno',
+            company: 'LioApply',
+            url: 'https://example.com/job/1?utm_source=linkedin',
+            description: 'Duplicada',
+          },
+        ]),
+      }),
+    };
+
+    mockClassifier = {
+      getActiveProviderName: jest.fn().mockReturnValue('groq'),
+      evaluateJobsBatch: jest
+        .fn()
+        .mockResolvedValue([
+          { shouldApply: true, score: 90, reason: 'Aprovada' },
+        ]),
+      getLastExhaustedError: jest.fn().mockReturnValue(null),
+    };
+
+    mockHomeService = {
+      readConfig: jest.fn().mockReturnValue({
+        profile: {
+          targetRoles: ['Desenvolvedor Backend'],
+          stack: ['Node.js', 'TypeScript'],
+          seniority: ['pleno'],
+          excludedTerms: ['senior'],
+          locations: ['Remoto'],
+          workModes: ['remote'],
+        },
+        sources: [
+          {
+            id: 'linkedin',
+            name: 'LinkedIn',
+            url: 'https://linkedin.com/jobs',
+            enabled: true,
           },
         ],
-        digestText: 'Digest',
       }),
     };
 
@@ -48,9 +90,12 @@ describe('TaskService', () => {
       providers: [
         TaskService,
         JobDigestFormatter,
+        JobDeduplicationService,
         { provide: WhatsappService, useValue: mockBotService },
         { provide: JobHistoryRepository, useValue: mockHistoryRepository },
-        { provide: LIOAPPLY_INSTANCE, useValue: mockLioApply },
+        { provide: LioAgentService, useValue: mockAgent },
+        { provide: ClassifierService, useValue: mockClassifier },
+        { provide: LioApplyHomeService, useValue: mockHomeService },
       ],
     }).compile();
 
@@ -61,103 +106,85 @@ describe('TaskService', () => {
     expect(service).toBeDefined();
   });
 
-  it('delegates scraping and classification to the createLioApply API, saves IDs, and sends WhatsApp digest', async () => {
-    const approved = await service.runScrapeJob();
+  it('delegates discovery to LioAgentService, deduplicates, classifies, saves IDs, and sends WhatsApp digest', async () => {
+    const approved = await service.runAgenticSearch();
 
-    expect(mockLioApply.searchAndClassify).toHaveBeenCalledTimes(1);
+    expect(mockAgent.chat).toHaveBeenCalledTimes(1);
+    expect(mockClassifier.evaluateJobsBatch).toHaveBeenCalledTimes(1);
+    expect(mockClassifier.evaluateJobsBatch).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Desenvolvedor Node.js Pleno',
+          company: 'LioApply',
+        }),
+      ]),
+      expect.objectContaining({
+        targetRoles: ['Desenvolvedor Backend'],
+        targetTechnologies: ['Node.js', 'TypeScript'],
+      }),
+    );
     expect(mockHistoryRepository.save).toHaveBeenCalledTimes(1);
+    expect(approved).toHaveLength(1);
     expect(approved[0].id).toBe(42);
     expect(mockBotService.sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it('sends a friendly WhatsApp alert when all classifier providers are exhausted', async () => {
-    mockLioApply.searchAndClassify.mockResolvedValueOnce({
-      rawCount: 4,
-      uniqueCandidates: [
-        { title: 'Dev', company: 'X', text: 'Y', url: 'https://x' },
-      ],
-      approvedJobs: [],
-      digestText: '',
-      classifierExhaustedMessage: '⚠️ *Limite de IA atingido no LioApply*',
-    });
+    mockClassifier.evaluateJobsBatch.mockResolvedValueOnce([
+      { shouldApply: false, score: 0, reason: 'exhausted' },
+    ]);
+    mockClassifier.getLastExhaustedError.mockReturnValueOnce(
+      new AllProvidersExhaustedError('classifier', ['groq'], ['429']),
+    );
 
-    const approved = await service.runScrapeJob();
+    const approved = await service.runAgenticSearch();
 
     expect(approved).toEqual([]);
     expect(mockHistoryRepository.save).not.toHaveBeenCalled();
     expect(mockBotService.sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: expect.stringContaining('Limite de IA atingido no LioApply'),
+      expect.objectContaining<Record<string, unknown>>({
+        text: expect.stringContaining('Limite') as unknown,
       }),
     );
   });
 
-  it('logs structured summary metrics at the end of runScrapeJob and exposes getLastRunMetrics (#31)', async () => {
-    const logSpy = jest.spyOn((service as any).logger, 'log');
-
-    mockLioApply.searchAndClassify.mockResolvedValueOnce({
-      rawCount: 8,
-      uniqueCandidates: [
-        {
-          title: 'Node Dev',
-          company: 'Acme',
-          text: 'Node',
-          url: 'https://acme.com/1',
-        },
-        {
-          title: 'React Dev',
-          company: 'Beta',
-          text: 'React',
-          url: 'https://beta.com/2',
-        },
-      ],
-      approvedJobs: [
-        {
-          title: 'Node Dev',
-          company: 'Acme',
-          score: 88,
-          reason: 'Fit',
-          url: 'https://example.com/job/1',
-          description: 'Node',
-          previewText: 'Node',
-        },
-      ],
-      digestText: 'Digest',
-      metrics: {
-        startedAt: '2026-12-06T00:00:00.000Z',
-        finishedAt: '2026-12-06T00:00:02.000Z',
-        totalDurationMs: 2000,
-        scraping: {
-          durationMs: 1200,
-          rawCount: 8,
-          byProvider: { remotive: 5, 'google-dork': 3 },
-          failures: [{ provider: 'indeed', query: 'Node', error: 'HTTP 403' }],
-        },
-        deduplication: { duplicatesRemoved: 6, uniqueCandidates: 2 },
-        classification: {
-          provider: 'groq',
-          durationMs: 750,
-          evaluatedCount: 2,
-          approvedCount: 1,
-          exhausted: false,
-        },
-        errors: ['[scrape:indeed] HTTP 403'],
+  it('skips WhatsApp digest when schedule.notifyWhatsapp is false', async () => {
+    mockHomeService.readConfig.mockReturnValueOnce({
+      profile: {
+        targetRoles: ['Desenvolvedor Backend'],
+        stack: ['Node.js'],
+        seniority: ['pleno'],
+        excludedTerms: [],
+        locations: ['Remoto'],
+        workModes: ['remote'],
       },
+      sources: [],
+      schedule: { enabled: true, cron: '0 * * * *', notifyWhatsapp: false },
     });
+    const approved = await service.runAgenticSearch();
+    expect(approved).toHaveLength(1);
+    expect(mockHistoryRepository.save).toHaveBeenCalledTimes(1);
+    expect(mockBotService.sendMessage).not.toHaveBeenCalled();
+  });
 
-    await service.runScrapeJob();
+  it('logs structured summary metrics at the end of runAgenticSearch and exposes getLastRunMetrics (#31)', async () => {
+    const logSpy = jest.spyOn(
+      (service as unknown as { logger: { log: (...a: unknown[]) => void } })
+        .logger,
+      'log',
+    );
+
+    await service.runAgenticSearch();
 
     const lastMetrics = service.getLastRunMetrics();
     expect(lastMetrics).toMatchObject({
       scraping: {
-        rawCount: 8,
-        byProvider: { remotive: 5, 'google-dork': 3 },
-        failures: [{ provider: 'indeed', query: 'Node', error: 'HTTP 403' }],
+        rawCount: 2,
+        byProvider: { 'stagehand-agent': 2 },
       },
-      deduplication: { duplicatesRemoved: 6, uniqueCandidates: 2 },
-      classification: { provider: 'groq', evaluatedCount: 2, approvedCount: 1 },
+      deduplication: { duplicatesRemoved: 1, uniqueCandidates: 1 },
+      classification: { provider: 'groq', evaluatedCount: 1, approvedCount: 1 },
       persistence: { savedCount: 1, whatsappNotified: true },
-      errors: ['[scrape:indeed] HTTP 403'],
     });
 
     expect(logSpy).toHaveBeenCalledWith(
@@ -172,7 +199,9 @@ describe('TaskService', () => {
       .mockResolvedValueOnce({ rowCount: 4 });
 
     const repo = new JobHistoryRepository();
-    (repo as any).pool = { query: queryMock };
+    (repo as unknown as { pool: { query: jest.Mock } }).pool = {
+      query: queryMock,
+    };
 
     const removed = await repo.pruneExpiredJobs(60);
     expect(removed).toBe(4);

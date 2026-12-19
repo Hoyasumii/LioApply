@@ -11,7 +11,7 @@ describe('JobConfigService', () => {
     jest.clearAllMocks();
   });
 
-  it('should throw an error when no configuration file exists', async () => {
+  it('should not throw onModuleInit when no configuration file exists, while loadConfig throws', async () => {
     (fs.existsSync as jest.Mock).mockReturnValue(false);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -20,7 +20,8 @@ describe('JobConfigService', () => {
 
     service = module.get<JobConfigService>(JobConfigService);
 
-    expect(() => service.onModuleInit()).toThrow(/Configuração ausente/);
+    expect(() => service.onModuleInit()).not.toThrow();
+    expect(() => service.loadConfig()).toThrow(/Configuração ausente/);
   });
 
   it('should load configuration from yaml file on disk when present', async () => {

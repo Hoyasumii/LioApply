@@ -1,40 +1,78 @@
 import { Module } from '@nestjs/common';
-import { AppService } from './app.service';
-import { AppController } from './app.controller';
-import { ApplicationsController } from './controllers/applications.controller';
 import { ConfigModule } from '@nestjs/config';
-import { WhatsappCommandService } from './services/whatsapp-service/whatsapp-command.service';
-import { WhatsappService } from './services/whatsapp-service/whatsapp-service.service';
-import { TaskService } from './services/task-service/task-service.service';
+import { ScheduleModule } from '@nestjs/schedule';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { JobConfigService } from './config/job-config.service';
+import { LioApplyHomeService } from './config/lioapply-home.service';
+import { ApplicationsController } from './controllers/applications.controller';
 import { ApplicationRepository } from './repositories/application.repository';
 import { JobHistoryRepository } from './repositories/job-history.repository';
-import { LioApplyCoreModule } from '@lioapply/core';
-import { LioApplyCvModule, typstCvEngine } from '@lioapply/cv';
-import { LioApplyHomeService } from './config/lioapply-home.service';
 import { AgentLlmService } from './services/agent/agent-llm.service';
 import { LioAgentService } from './services/agent/lio-agent.service';
 import { ApplicationTrackingService } from './services/applications/application-tracking.service';
 import { EmailSyncService } from './services/applications/email-sync.service';
-import { AutoApplyService } from './services/apply/apply.service';
+import { BrowserHandoffService } from './services/browser/browser-handoff.service';
 import { StagehandBrowserService } from './services/browser/stagehand-browser.service';
+import { ClassifierService } from './services/classifier/classifier.service';
+import {
+  CLASSIFIER_PROVIDERS,
+  createProviders,
+} from './services/classifier/providers';
+import { CvConfigService } from './services/cv/cv-config.service';
+import { CvLlmService } from './services/cv/cv-llm.service';
 import { CvOptimizationService } from './services/cv/cv-optimization.service';
 import { JobPageMetadataService } from './services/cv/job-page-metadata.service';
+import { TypstCompilerService } from './services/cv/typst-compiler.service';
+import { TypstTemplateService } from './services/cv/typst-template.service';
+import { LioMcpService } from './services/mcp/lio-mcp.service';
+import { AgentSchedulerService } from './services/scheduler/agent-scheduler.service';
+import { JobDigestFormatter } from './services/task-service/job-digest.formatter';
+import { TaskService } from './services/task-service/task-service.service';
+import { WhatsappCommandService } from './services/whatsapp-service/whatsapp-command.service';
+import { WhatsappService } from './services/whatsapp-service/whatsapp-service.service';
+import { JobDeduplicationService } from './utils/deduplication';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    LioApplyCoreModule.register({
-      cv: typstCvEngine(
-        process.env.CV_BASE_PATH
-          ? { baseCv: process.env.CV_BASE_PATH }
-          : undefined,
-      ),
-    }),
-    LioApplyCvModule.register(),
-  ],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), ScheduleModule.forRoot()],
   controllers: [AppController, ApplicationsController],
   providers: [
     AppService,
+    JobConfigService,
+    JobDeduplicationService,
+    {
+      provide: CLASSIFIER_PROVIDERS,
+      useFactory: (jobConfigService: JobConfigService) => {
+        try {
+          if (!jobConfigService.getConfig()) {
+            jobConfigService.loadConfig();
+          }
+          return createProviders(jobConfigService.getConfig()?.providers);
+        } catch {
+          return createProviders();
+        }
+      },
+      inject: [JobConfigService],
+    },
+    {
+      provide: ClassifierService,
+      useFactory: (
+        jobConfigService: JobConfigService,
+        providers: ReturnType<typeof createProviders>,
+      ) => {
+        const service = new ClassifierService(jobConfigService, providers);
+        service.initializeProvider();
+        return service;
+      },
+      inject: [JobConfigService, CLASSIFIER_PROVIDERS],
+    },
+    JobDigestFormatter,
+    CvConfigService,
+    CvLlmService,
+    TypstTemplateService,
+    TypstCompilerService,
+    CvOptimizationService,
+    JobPageMetadataService,
     WhatsappService,
     WhatsappCommandService,
     TaskService,
@@ -42,13 +80,13 @@ import { JobPageMetadataService } from './services/cv/job-page-metadata.service'
     ApplicationRepository,
     ApplicationTrackingService,
     EmailSyncService,
-    AutoApplyService,
-    CvOptimizationService,
-    JobPageMetadataService,
     LioApplyHomeService,
+    BrowserHandoffService,
     StagehandBrowserService,
     AgentLlmService,
     LioAgentService,
+    LioMcpService,
+    AgentSchedulerService,
   ],
 })
 export class AppModule {}

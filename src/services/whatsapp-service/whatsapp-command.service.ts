@@ -2,7 +2,6 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { escapeWhatsappMarkdown as esc } from '../../utils/text';
 import { LioAgentService } from '../agent/lio-agent.service';
 import { ApplicationTrackingService } from '../applications/application-tracking.service';
-import { AutoApplyService } from '../apply/apply.service';
 import { CvOptimizationService } from '../cv/cv-optimization.service';
 import {
   parseEvolutionWebhook,
@@ -16,8 +15,8 @@ const HELP_TEXT = [
   '• `/cv <link ou descrição>` — Gera currículo por link ou texto',
   '• `/applied <ID>` — Marca a vaga `[#ID]` como aplicada',
   '• `/skip <ID>` — Marca a vaga `[#ID]` como ignorada',
-  '• `/apply <ID ou URL>` — Prepara candidatura em modo dry-run (sem enviar)',
-  '• `/apply confirm <planId>` — Confirma e envia candidatura preparada',
+  '• `/apply <ID ou URL>` — Delega ao agente Lio (Stagehand) para inspecionar e preparar a candidatura',
+  '• `/apply confirm <planId>` — Confirma e envia candidatura preparada pelo agente',
   '• `/status` — Resumo das candidaturas acompanhadas',
   '• `/help` — Lista os comandos disponíveis',
 ].join('\n');
@@ -30,7 +29,6 @@ export class WhatsappCommandService {
     private readonly tracking: ApplicationTrackingService,
     @Optional() private readonly whatsapp?: WhatsappService,
     @Optional() private readonly cvService?: CvOptimizationService,
-    @Optional() private readonly autoApply?: AutoApplyService,
     @Optional() private readonly agent?: LioAgentService,
   ) {}
 
@@ -77,38 +75,46 @@ export class WhatsappCommandService {
         cmd.type === 'apply_confirm' ||
         cmd.type === 'apply_cancel'
       ) {
-        if (!this.autoApply) throw new Error('AutoApplyService indisponível.');
-        if (cmd.type === 'apply_cancel') {
-          const cancelled = this.autoApply.cancelPlan(cmd.planId);
-          await reply(
-            cancelled
-              ? `🗑️ Plano \`${cmd.planId}\` cancelado.`
-              : `ℹ️ Plano \`${cmd.planId}\` não encontrado.`,
+        if (!this.agent) {
+          throw new Error(
+            'LioAgentService indisponível para executar o processo de candidatura.',
           );
-          return { status: 'completed', command: 'apply_cancel', cancelled };
         }
-        if (cmd.type === 'apply_dry_run') {
-          await reply(
-            '⏳ *Preparando AutoApply (dry-run)...*\nOtimizando currículo e inspecionando formulário.',
-          );
-          const res = await this.autoApply.prepareDryRun({
-            sentJobId: cmd.jobId,
-            url: cmd.url,
-          });
-          await reply(res.message);
+        const sessionId = `wa:${number || 'default'}`;
+        if (cmd.type === 'apply_cancel') {
+          const res = await this.agent.chat(sessionId, 'cancelar');
+          await reply(res.reply);
           return {
-            status: res.status,
-            command: 'apply_dry_run',
-            planId: res.plan.planId,
+            status: 'completed',
+            command: 'apply_cancel',
+            cancelled: true,
           };
         }
-        await reply(`🚀 *Submetendo candidatura aprovada (${cmd.planId})...*`);
-        const res = await this.autoApply.confirmAndSubmit(cmd.planId);
-        await reply(res.message);
+        if (cmd.type === 'apply_dry_run') {
+          const targetRef = cmd.jobId ? `vaga #${cmd.jobId}` : cmd.url;
+          await reply(
+            `⏳ *Acionando agente Lio (Stagehand)...*\nInspecionando ${targetRef} e preparando a candidatura em modo seguro.`,
+          );
+          const res = await this.agent.chat(
+            sessionId,
+            `Prepare a candidatura para ${targetRef} usando o navegador Stagehand. Navegue até a vaga, extraia os detalhes, gere o CV otimizado se necessário e apresente o resumo antes de enviar (NÃO submeta sem minha confirmação).`,
+          );
+          await reply(res.reply);
+          return {
+            status: 'completed',
+            command: 'apply_dry_run',
+            steps: res.steps,
+          };
+        }
+        await reply(
+          '🚀 *Confirmando envio da candidatura com o agente Lio...*',
+        );
+        const res = await this.agent.chat(sessionId, 'confirmar');
+        await reply(res.reply);
         return {
-          status: res.status,
+          status: 'completed',
           command: 'apply_confirm',
-          applicationId: res.applicationId,
+          steps: res.steps,
         };
       }
 

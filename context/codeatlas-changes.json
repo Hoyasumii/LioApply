@@ -412,6 +412,204 @@
         "description": "Removed default 30-day cutoff and raised default limit to 1000 in JobHistoryRepository.getRecentJobs so older persistent jobs (like evergreen Remotar listings) remain in the deduplication set.",
         "timestamp": "2026-11-20T01:30:12.488Z"
       }
+    },
+    {
+      "graphType": "Code",
+      "id": "90f20344-5099-4a6d-a06d-057182501df4",
+      "type": "code_change",
+      "data": {
+        "file": "src/packages/core/core.module.ts",
+        "agentThought": "fix",
+        "description": "Fixed provider precedence bug where AppModule hardcoded [linkedin, glassdoor, remotar] and LioApplyCoreModule/createLioApply ignored JobConfigService.getProviders() (SEARCH_PROVIDERS env > search.providers YAML > default), and made resolveProviders throw on unknown provider names.",
+        "timestamp": "2026-12-06T18:26:43.381Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "d4869008-78d4-40f1-83e4-1059821ce60a",
+      "type": "code_change",
+      "data": {
+        "file": ".github/workflows/publish-npm.yml",
+        "agentThought": "fix",
+        "description": "Added --ignore-scripts to npm publish in GitHub Actions to avoid pnpm node_modules recreation during prepublishOnly",
+        "timestamp": "2026-12-19T03:07:00.422Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "9e8745b3-422a-4ca2-87e1-8469c478656b",
+      "type": "code_change",
+      "data": {
+        "file": "src/cli/runner.ts",
+        "agentThought": "decision",
+        "description": "Delegated lioapply mcp subcommand to npx -y @lioapply/mcp after extracting MCP server to LioApply/mcp",
+        "timestamp": "2026-12-19T03:07:00.463Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "8173accd-c8bc-4256-940f-03693f17eb3e",
+      "type": "code_change",
+      "data": {
+        "file": "src/config/lioapply-home.service.ts",
+        "agentThought": "decision",
+        "description": "Created LioApplyHomeService managing ~/.lioapply/ (config.yaml, cv.yaml, browser-profile/, results/, applications.json) with legacy migration ignoring invalid 'auto' provider",
+        "timestamp": "2026-12-19T03:07:00.502Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "385fa00b-ff98-4ab3-b57d-fa228e423ce5",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/browser/stagehand-browser.service.ts",
+        "agentThought": "fix",
+        "description": "Implemented StagehandBrowserService (Stagehand v4 localBrowser, Safe Login, session reuse, SingletonLock cleanup, headless enforcement, stealth flags, and BrowserHandoffService integration)",
+        "timestamp": "2026-12-19T03:07:00.553Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "eb5d77ea-1295-476b-bf42-36bdcd407f78",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/browser/browser-handoff.service.ts",
+        "agentThought": "decision",
+        "description": "Created BrowserHandoffService (Issue #53): zero-dependency ephemeral node:http live mirror + CDP click/scroll/type/keyPress forwarding with 16-byte token auth and 10m TTL",
+        "timestamp": "2026-12-19T03:07:00.608Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "4541ce3d-8d87-4db3-8fd6-ee4afea874e4",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/agent/agent-llm.service.ts",
+        "agentThought": "decision",
+        "description": "Created AgentLlmService with multi-provider tool calling (groq, gemini, openrouter, ollama), fallback chain, and short HTTP 429 retry (<= 5s)",
+        "timestamp": "2026-12-19T03:07:00.656Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "c16ea094-4c98-4fdf-b946-5fa7c279747d",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/agent/lio-agent.service.ts",
+        "agentThought": "decision",
+        "description": "Created LioAgentService autonomous tool-calling loop with config/cv/browser/tracking tools, requiresConfirmation pause, and CAPTCHA pendingHandoff pause/resume",
+        "timestamp": "2026-12-19T03:07:00.730Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "ceea63cb-5bb2-4bca-8174-ca0eaa23f904",
+      "type": "code_change",
+      "data": {
+        "file": "src/packages/apply/browser-primitives.ts",
+        "agentThought": "fix",
+        "description": "Extended detectBlockingGateFromHtml to detect Google /sorry/ URLs and unusual traffic / not a robot CAPTCHA text",
+        "timestamp": "2026-12-19T03:07:00.772Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "c3be0f2a-d122-4ead-bbeb-7112117d521e",
+      "type": "code_change",
+      "data": {
+        "file": "src/cli/interactive.ts",
+        "agentThought": "decision",
+        "description": "Wired interactive CLI natural-language chat to LioAgentService, added /login Safe Login command, .env process hydration, and /provider sync to ~/.lioapply/config.yaml",
+        "timestamp": "2026-12-19T03:07:00.801Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "4c01d298-2609-4663-a65b-a1955b810917",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/whatsapp-service/whatsapp-command.service.ts",
+        "agentThought": "decision",
+        "description": "Routed non-slash WhatsApp messages to LioAgentService per-sender session in WhatsappCommandService",
+        "timestamp": "2026-12-19T03:07:00.871Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "e292c274-e35f-4aed-8c24-227e72f62330",
+      "type": "code_change",
+      "data": {
+        "file": "README.md",
+        "agentThought": "decision",
+        "description": "Updated README.md for autonomous agent architecture, Stagehand + Safe Login, ~/.lioapply/, LioApply/mcp, HTTP routes, and AGPL-3.0-only license",
+        "timestamp": "2026-12-19T03:07:00.933Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "6e00ce8e-1130-4886-849f-58bc6e0ee899",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/browser/stagehand-browser.service.ts",
+        "agentThought": "fix",
+        "description": "Added universal ClientLLM adapter for OpenRouter/Ollama/fallbacks and fixed Stagehand v4 req.responseFormat.type === 'json_schema' -> outputFormat + structuredContent handling",
+        "timestamp": "2026-12-19T03:33:54.279Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "5122702a-5d89-4162-ba9e-a99110f184e8",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/browser/stagehand-browser.service.spec.ts",
+        "agentThought": "test",
+        "description": "Added unit test verifying OpenRouter ClientLLM adapter handles req.responseFormat json_schema and parses structuredContent",
+        "timestamp": "2026-12-19T03:33:54.312Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "513086a3-6e53-411d-b33a-783b61e9123c",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/scheduler/agent-scheduler.service.ts",
+        "agentThought": "decision",
+        "description": "Added dynamic @nestjs/schedule cron service for agentic job search with hot-reload via LioApplyHomeService.onConfigUpdated, daemon-only activation (LIOAPPLY_DAEMON_MODE=1), and execution lock preventing Stagehand profile conflicts.",
+        "timestamp": "2026-12-19T04:16:13.725Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "d2aa79e4-d9d0-4768-90ac-aaa8400bcc31",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/mcp/lio-mcp.service.ts",
+        "agentThought": "decision",
+        "description": "Implemented native MCP server using @modelcontextprotocol/sdk over stdio with 20 agent-focused tools (9 Stagehand browser, 3 deduplication/classification, optimize_cv unchanged, 7 ~/.lioapply/ state/funnel).",
+        "timestamp": "2026-12-19T04:16:13.736Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "12c570bb-ab07-40e2-af78-3c3d24f4603d",
+      "type": "code_change",
+      "data": {
+        "file": "src/services/task-service/task-service.service.ts",
+        "agentThought": "decision",
+        "description": "Refactored TaskService to runAgenticSearch() delegating job discovery to LioAgentService (Stagehand), deduplicating, classifying in batch, and sending WhatsApp batch digest only when approvedJobs > 0 and notifyWhatsapp !== false.",
+        "timestamp": "2026-12-19T04:16:13.748Z"
+      }
+    },
+    {
+      "graphType": "Code",
+      "id": "5087fde4-1a14-425f-a5ba-683384c687bc",
+      "type": "code_change",
+      "data": {
+        "file": "docker-compose.yml",
+        "agentThought": "decision",
+        "description": "Consolidated api and webhook services into a single always-on lioapply container running node dist/cli start with persistent lioapply_data volume.",
+        "timestamp": "2026-12-19T04:16:13.765Z"
+      }
     }
   ],
   "edges": [
@@ -598,6 +796,96 @@
     {
       "from": "8bb404fb-6424-4963-ada2-25b5162d1a1a",
       "to": "src/repositories/job-history.repository.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "90f20344-5099-4a6d-a06d-057182501df4",
+      "to": "src/packages/core/core.module.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "d4869008-78d4-40f1-83e4-1059821ce60a",
+      "to": ".github/workflows/publish-npm.yml",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "9e8745b3-422a-4ca2-87e1-8469c478656b",
+      "to": "src/cli/runner.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "8173accd-c8bc-4256-940f-03693f17eb3e",
+      "to": "src/config/lioapply-home.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "385fa00b-ff98-4ab3-b57d-fa228e423ce5",
+      "to": "src/services/browser/stagehand-browser.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "eb5d77ea-1295-476b-bf42-36bdcd407f78",
+      "to": "src/services/browser/browser-handoff.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "4541ce3d-8d87-4db3-8fd6-ee4afea874e4",
+      "to": "src/services/agent/agent-llm.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "c16ea094-4c98-4fdf-b946-5fa7c279747d",
+      "to": "src/services/agent/lio-agent.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "ceea63cb-5bb2-4bca-8174-ca0eaa23f904",
+      "to": "src/packages/apply/browser-primitives.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "c3be0f2a-d122-4ead-bbeb-7112117d521e",
+      "to": "src/cli/interactive.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "4c01d298-2609-4663-a65b-a1955b810917",
+      "to": "src/services/whatsapp-service/whatsapp-command.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "e292c274-e35f-4aed-8c24-227e72f62330",
+      "to": "README.md",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "6e00ce8e-1130-4886-849f-58bc6e0ee899",
+      "to": "src/services/browser/stagehand-browser.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "5122702a-5d89-4162-ba9e-a99110f184e8",
+      "to": "src/services/browser/stagehand-browser.service.spec.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "513086a3-6e53-411d-b33a-783b61e9123c",
+      "to": "src/services/scheduler/agent-scheduler.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "d2aa79e4-d9d0-4768-90ac-aaa8400bcc31",
+      "to": "src/services/mcp/lio-mcp.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "12c570bb-ab07-40e2-af78-3c3d24f4603d",
+      "to": "src/services/task-service/task-service.service.ts",
+      "type": "MODIFIES"
+    },
+    {
+      "from": "5087fde4-1a14-425f-a5ba-683384c687bc",
+      "to": "docker-compose.yml",
       "type": "MODIFIES"
     }
   ]

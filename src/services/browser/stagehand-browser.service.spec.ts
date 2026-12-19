@@ -65,4 +65,37 @@ describe('StagehandBrowserService', () => {
     expect(await service.closeSession(nav.sessionId)).toEqual({ closed: true });
     expect(mockStagehand.close).toHaveBeenCalledTimes(1);
   });
+
+  it('builds a ClientLLM adapter for OpenRouter and parses json_schema structuredContent', async () => {
+    const prevKey = process.env.OPEN_ROUTER_API_KEY;
+    process.env.OPEN_ROUTER_API_KEY = 'sk-or-test';
+    homeService.updateConfig({ ai: { provider: 'openrouter' } });
+
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: '```json\n{"jobs":["React Dev"]}\n```' } }],
+      }),
+    } as any);
+
+    try {
+      const model = service.resolveStagehandModel() as any;
+      expect(typeof model?.generate).toBe('function');
+
+      const out = await model.generate({
+        responseFormat: {
+          type: 'json_schema',
+          name: 'jobs',
+          schema: { type: 'object' },
+        },
+        messages: [{ role: 'user', content: { type: 'text', text: 'Extract' } }],
+      });
+      expect(out.outputFormat).toBe('json_schema');
+      expect(out.structuredContent).toEqual({ jobs: ['React Dev'] });
+    } finally {
+      fetchSpy.mockRestore();
+      if (prevKey === undefined) delete process.env.OPEN_ROUTER_API_KEY;
+      else process.env.OPEN_ROUTER_API_KEY = prevKey;
+    }
+  });
 });

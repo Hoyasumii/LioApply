@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-19
+
 ### Added
+- **Dynamic Agentic Search Cron (`AgentSchedulerService` & `lioapply start`):** Added `@nestjs/schedule`-backed dynamic cron scheduling reading `schedule` from `~/.lioapply/config.yaml` with real-time hot-reload via `LioApplyHomeService.onConfigUpdated`, execution lock preventing Stagehand profile conflicts, daemon-only activation (`LIOAPPLY_DAEMON_MODE=1`), and consolidated single-container `lioapply` service in `docker-compose.yml`.
+- **Native Agent-Focused MCP Server (`LioMcpService`, `lioapply mcp`):** Built with `@modelcontextprotocol/sdk` over `stdio` JSON-RPC 2.0 (logs isolated to `stderr`). Exposes 20 tools across Stagehand browser (`lioapply_browser_*` including `resume_handoff`), deduplication & semantic classification (`lioapply_deduplicate_jobs`, `lioapply_classify_jobs`, `lioapply_get_classification_rubric`), unchanged ATS CV tailoring (`lioapply_optimize_cv`), and shared `~/.lioapply/` state/funnel management.
 - **Autonomous Lio Agent (`LioAgentService` & `AgentLlmService`):** Conversational tool-calling loop across `groq`, `gemini`, `openrouter`, and `ollama` wired to both interactive CLI (`lioapply`) and WhatsApp (`/webhook/evolution`).
 - **Stagehand Browser Engine (`StagehandBrowserService`):** Local `@browserbasehq/stagehand` browser tools (`browser_safe_login`, `browser_navigate`, `browser_extract`, `browser_observe`, `browser_act`, `browser_upload`, `browser_screenshot`, `browser_close`) with persistent `userDataDir` and `SingletonLock` cleanup.
 - **Unified `~/.lioapply/` Home (`LioApplyHomeService`):** Centralized `config.yaml` (AI, profile, default sources including `linkedin`, `linkedin-posts`, `glassdoor`, `remotar`, `nerdin`, `google-dork`, browser, schedule) and `cv.yaml` with legacy migration.
 
 ### Changed
-- **Isolated `@lioapply/*` Package Builds:** Added `tsconfig.build.json` and standalone `./dist` + `dependencies` manifests for `@lioapply/core`, `@lioapply/providers`, `@lioapply/cv`, and `@lioapply/apply` (`pnpm run build:packages`).
-- **Migrated `@lioapply/mcp` to `LioApply/mcp` (#12):** Removed the embedded MCP server from `src/packages/mcp` and updated `lioapply mcp` (`src/cli/runner.ts`) to delegate to `@lioapply/mcp` (`npx -y @lioapply/mcp`).
+- **Unified Agent Architecture (removed legacy separate packages):** Removed `packages/`, `src/packages/`, legacy scraper services (`playWrightService`, `Linkedin`), and `AutoApplyService`. Internalized `assertSafeExternalUrl` and `detectBlockingGateFromHtml` into `src/utils/browser-security.ts`, wired all services directly in `AppModule`, refactored `TaskService` (`lioapply search`) to use `LioAgentService` + `JobDeduplicationService` + `ClassifierService`, and delegated `lioapply apply` / WhatsApp `/apply` directly to `LioAgentService`.
 
 ## [0.4.2] - 2026-12-16
 

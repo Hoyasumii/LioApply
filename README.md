@@ -18,7 +18,7 @@
 - **🧠 Classificação Semântica Multi-Provider:** Suporte a **Groq**, **Google Gemini**, **OpenRouter**, **Ollama** local e **TypeSafe Jev** com fallback automático entre providers.
 - **📄 Otimização de Currículo ATS Sob Demanda (`/cv` + Typst PDF):** Gera PDFs otimizados para ATS em milissegundos a partir do seu currículo base (`~/.lioapply/cv.yaml` / `cv.base.yaml`) e entrega no terminal ou direto no WhatsApp.
 - **📊 Funil de Candidaturas (`/board` + IMAP Sync):** Acompanhe vagas salvas, aplicadas e entrevistas via dashboard web (`GET /board`), comandos no WhatsApp (`/applied`, `/skip`, `/status`) e sincronização read-only de e-mail IMAP.
-- **🔌 Servidor MCP Dedicado:** O servidor Model Context Protocol oficial (`@lioapply/mcp`) é mantido no repositório dedicado [`LioApply/mcp`](https://github.com/LioApply/mcp) e acionável via `lioapply mcp` (`npx -y @lioapply/mcp`).
+- **🔌 Servidor MCP Nativo (`lioapply mcp`):** Servidor Model Context Protocol oficial em `src/services/mcp/` (`@modelcontextprotocol/sdk` sobre `stdio`), focado em agentes de IA com **20 tools** divididas em **Stagehand Browser** (para agentes sem computador próprio), **deduplicação e classificação semântica** (Jev / Groq / Gemini / OpenRouter / Ollama para economizar tokens), **otimização de currículo ATS (Typst)** e **estado/funil em `~/.lioapply/`**.
 
 ---
 
@@ -143,11 +143,24 @@ WHATSAPP_NUMBER=5511999999999
 ```
 
 #### Comandos de Execução
+- **Daemon do agente (WhatsApp + `/board` + cron dinâmico):** `pnpm run start:agent` (ou `lioapply start`)
 - **CLI interativa / Agente:** `node dist/cli.js` (ou `lioapply`)
-- **Busca one-shot:** `pnpm run search`
+- **Busca agêntica one-shot:** `pnpm run search`
 - **Listener WhatsApp + Dashboard `/board`:** `pnpm run listen`
 - **Gerar CV ATS:** `pnpm run cv <id|url|descrição>`
-- **Servidor MCP (`LioApply/mcp`):** `pnpm run mcp` (delega para `npx -y @lioapply/mcp`)
+- **Servidor MCP Nativo (stdio):** `pnpm run mcp` (ou `lioapply mcp`)
+
+Exemplo para `claude_desktop_config.json` / Cursor:
+```json
+{
+  "mcpServers": {
+    "lioapply": {
+      "command": "lioapply",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
 ---
 

@@ -1,15 +1,41 @@
-import { INestApplicationContext, Logger } from '@nestjs/common';
+import { INestApplicationContext, Logger, LoggerService } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppModule } from '../app.module';
 import { ParsedCliCommand } from '../interfaces/cli/cli.interface';
-import { AutoApplyService } from '../services/apply/apply.service';
+import { JobHistoryRepository } from '../repositories/job-history.repository';
+import { LioAgentService } from '../services/agent/lio-agent.service';
 import { CvOptimizationService } from '../services/cv/cv-optimization.service';
+import { LioMcpService } from '../services/mcp/lio-mcp.service';
 import { TaskService } from '../services/task-service/task-service.service';
 import { getEvolutionApiKey, getEvolutionBaseUrl } from '../utils/evolution';
 import { HttpValidationPipe } from '../utils/http-security';
+
+/** Writes NestJS logs strictly to stderr so stdout stays clean for JSON-RPC 2.0 MCP traffic. */
+function createStderrLogger(): LoggerService {
+  const write = (level: string, message: unknown, context?: string) => {
+    const prefix = context ? `[${context}] ` : '';
+    const text =
+      typeof message === 'string'
+        ? message
+        : message instanceof Error
+          ? message.message
+          : JSON.stringify(message);
+    process.stderr.write(`[${level}] ${prefix}${text}\n`);
+  };
+  return {
+    log: (message: unknown, context?: string) => write('LOG', message, context),
+    error: (message: unknown, trace?: string, context?: string) =>
+      write('ERROR', trace ? `${String(message)}\n${trace}` : message, context),
+    warn: (message: unknown, context?: string) =>
+      write('WARN', message, context),
+    debug: (message: unknown, context?: string) =>
+      write('DEBUG', message, context),
+    verbose: (message: unknown, context?: string) =>
+      write('VERBOSE', message, context),
+  };
+}
 
 async function registerEvolutionWebhook(
   port: number,
@@ -63,9 +89,10 @@ async function registerEvolutionWebhook(
         `⚠️ Evolution API retornou status ${response.status} ao registrar webhook: ${await response.text()}`,
       );
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const errMessage = err instanceof Error ? err.message : String(err);
     logger.warn(
-      `⚠️ Não foi possível registrar webhook na Evolution API (${err.message}).`,
+      `⚠️ Não foi possível registrar webhook na Evolution API (${errMessage}).`,
     );
   }
 }
@@ -111,17 +138,25 @@ async function runApplyCommand(
       'Informe o ID da vaga ou URL. Exemplo: lioapply apply 42 (ou --confirm para enviar)',
     );
 
-  const autoApply = app.get(AutoApplyService);
+  const agent = app.get(LioAgentService);
   const cleanId = target.replace(/^#/, '');
-  const dryRes = await autoApply.prepareDryRun(
-    /^\d+$/.test(cleanId) ? { sentJobId: Number(cleanId) } : { url: target },
-  );
-  logger.log(`\n${dryRes.message}`);
+  let targetLabel = target;
 
-  if (confirm && dryRes.status === 'dry_run') {
-    const subRes = await autoApply.confirmAndSubmit(dryRes.plan.planId);
-    logger.log(`\n${subRes.message}`);
+  if (/^\d+$/.test(cleanId)) {
+    const historyRepo = app.get(JobHistoryRepository);
+    const stored = await historyRepo.getJobById(Number(cleanId));
+    if (!stored) {
+      throw new Error(`Vaga [#${cleanId}] não encontrada no histórico.`);
+    }
+    targetLabel = `${stored.title}${stored.company ? ` (${stored.company})` : ''} — ${stored.url}`;
   }
+
+  const instruction = confirm
+    ? `Use o navegador Stagehand para abrir a vaga "${targetLabel}", extrair os requisitos, gerar o currículo ATS otimizado com optimize_cv, preencher e submeter a candidatura (respeitando bloqueios de CAPTCHA/2FA/login).`
+    : `Use o navegador Stagehand para abrir a vaga "${targetLabel}", extrair os requisitos, gerar o currículo ATS otimizado com optimize_cv e preparar o preenchimento do formulário. NÃO submeta a candidatura; apresente um resumo para revisão.`;
+
+  const res = await agent.chat('cli-apply', instruction);
+  logger.log(`\n${res.reply}`);
 }
 
 /** Executes a parsed runtime CLI command (`mcp`, `listen`, `search`, `cv`, `apply`). */
@@ -131,28 +166,26 @@ export async function executeCliCommand(
   const logger = new Logger('Bootstrap');
 
   if (parsed.command === 'mcp') {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn('npx', ['-y', '@lioapply/mcp'], {
-        stdio: 'inherit',
-        shell: process.platform === 'win32',
-      });
-      child.on('error', reject);
-      child.on('exit', (code) => {
-        if (code && code !== 0) process.exitCode = code;
-        resolve();
-      });
+    // Protect stdout strictly for JSON-RPC 2.0 MCP messages.
+    console.log = (...args: unknown[]) => console.error(...args);
+    const mcpApp = await NestFactory.createApplicationContext(AppModule, {
+      logger: createStderrLogger(),
     });
+    await mcpApp.get(LioMcpService).startStdio();
     return;
   }
 
-  if (parsed.command === 'listen') {
+  if (parsed.command === 'start' || parsed.command === 'listen') {
+    if (!process.env.LIOAPPLY_DAEMON_MODE) {
+      process.env.LIOAPPLY_DAEMON_MODE = '1';
+    }
     const httpApp = await NestFactory.create(AppModule);
     httpApp.useGlobalPipes(new HttpValidationPipe());
     httpApp.enableShutdownHooks();
     const port = Number(process.env.PORT || 3000);
     await httpApp.listen(port, '0.0.0.0');
     logger.log(
-      `🎧 Receptor de comandos WhatsApp (/webhook/evolution) ativo em 0.0.0.0:${port}.`,
+      `🎧 Daemon do agente LioApply ativo em 0.0.0.0:${port} (webhook WhatsApp, /board e cron agêntico).`,
     );
     await registerEvolutionWebhook(port, logger);
     return;
@@ -167,18 +200,14 @@ export async function executeCliCommand(
     } else if (parsed.command === 'apply') {
       await runApplyCommand(app, parsed.target, parsed.confirm, logger);
     } else {
-      logger.log('🚀 Container iniciado — executando pipeline de scraping...');
-      await app.get(TaskService).runScrapeJob();
+      logger.log('🚀 Executando busca agêntica (Stagehand)...');
+      await app.get(TaskService).runAgenticSearch();
     }
   } catch (error) {
     exitCode = 1;
     logger.error('❌ Erro fatal no pipeline:', error);
   } finally {
-    await app?.close().catch((closeErr) => {
-      logger.warn(
-        `⚠️ Erro ao encerrar aplicação: ${closeErr instanceof Error ? closeErr.message : closeErr}`,
-      );
-    });
+    await app?.close();
     process.exit(exitCode);
   }
 }

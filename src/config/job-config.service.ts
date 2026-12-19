@@ -1,11 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as path from 'path';
-import {
-  ILocationOption,
-  IProviderConfig,
-} from '../interfaces/isearch/isearch.interface';
+import { ILocationOption } from '../interfaces/isearch/isearch.interface';
 import { AppJobConfig } from '../interfaces/job-config/job-config.interface';
-import { googleDork, resolveProviders } from '../packages/providers';
 import { GoogleDorkConfig } from '../interfaces/isearch/google-dork.interface';
 import { ClassifierProviderConfig } from '../interfaces/classifier/classifier.interface';
 import { UserProfileCriteria } from '../interfaces/classifier/system-one.interface';
@@ -18,7 +14,13 @@ export class JobConfigService implements OnModuleInit {
   private config!: AppJobConfig;
 
   onModuleInit() {
-    this.loadConfig();
+    try {
+      this.loadConfig();
+    } catch {
+      this.logger.debug(
+        'jobs.config.yaml não encontrado; usando ~/.lioapply/config.yaml ou variáveis de ambiente.',
+      );
+    }
   }
 
   loadConfig(configPath?: string): AppJobConfig {
@@ -56,26 +58,6 @@ export class JobConfigService implements OnModuleInit {
   getQueries = (): string[] => this.config?.search?.queries ?? [];
   getLocations = (): ILocationOption[] => this.config?.search?.locations ?? [];
   getConfig = (): AppJobConfig => this.config;
-
-  getProviders(): IProviderConfig[] {
-    const env = process.env.SEARCH_PROVIDERS
-      ? csv(process.env.SEARCH_PROVIDERS)
-      : undefined;
-    const resolved = resolveProviders(env || this.config?.search?.providers);
-    const dorkConfig = this.config?.search?.googleDork;
-    if (!dorkConfig) return resolved;
-
-    return resolved.map((provider) =>
-      provider.name === 'google-dork'
-        ? googleDork(
-            dorkConfig,
-            dorkConfig.queries?.length
-              ? { customQueries: dorkConfig.queries }
-              : undefined,
-          )
-        : provider,
-    );
-  }
 
   getGoogleDorkConfig = (): GoogleDorkConfig | undefined =>
     this.config?.search?.googleDork;

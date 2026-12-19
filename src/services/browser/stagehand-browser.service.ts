@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -6,12 +6,16 @@ import { LioApplyHomeService } from '../../config/lioapply-home.service';
 import {
   assertSafeExternalUrl,
   detectBlockingGateFromHtml,
-} from '../../packages/apply/browser-primitives';
+} from '../../utils/browser-security';
+import { DEFAULT_USER_AGENT } from '../../utils/browser';
 import { firstEnv } from '../../utils/env';
+import { BUILTIN_PROVIDER_PRESETS } from '../classifier/providers';
+import { BrowserHandoffService } from './browser-handoff.service';
 
 interface ManagedSession {
   id: string;
   stagehand: any;
+  headless: boolean;
   lastUsedAt: number;
 }
 
@@ -22,16 +26,27 @@ export class StagehandBrowserService implements OnModuleDestroy {
   private readonly logger = new Logger(StagehandBrowserService.name);
   private readonly sessions = new Map<string, ManagedSession>();
 
-  constructor(private readonly homeService: LioApplyHomeService) {}
+  private readonly handoff: BrowserHandoffService;
+
+  constructor(
+    private readonly homeService: LioApplyHomeService,
+    @Optional() handoffService?: BrowserHandoffService,
+  ) {
+    this.handoff = handoffService || new BrowserHandoffService();
+  }
 
   async onModuleDestroy(): Promise<void> {
+    await this.handoff.onModuleDestroy();
     await Promise.allSettled(
       Array.from(this.sessions.keys()).map((id) => this.closeSession(id)),
     );
   }
 
-  /** Resolves Stagehand model config from `~/.lioapply/config.yaml` and `.env`. */
-  resolveStagehandModel(): { modelName: string; apiKey?: string } | undefined {
+  /** Resolves native Stagehand model config or a universal ClientLLM adapter for OpenRouter/Ollama/fallbacks. */
+  resolveStagehandModel():
+    | { modelName: string; apiKey?: string }
+    | { generate: (req: any) => Promise<any> }
+    | undefined {
     const cfg = this.homeService.readConfig();
     if (cfg.browser.model) {
       return {
@@ -64,7 +79,124 @@ export class StagehandBrowserService implements OnModuleDestroy {
         };
       }
     }
+
+    // OpenRouter, Ollama, or fallback when primary provider key is absent
+    const openAiProvider =
+      provider === 'openrouter' || provider === 'ollama'
+        ? provider
+        : firstEnv(['OPEN_ROUTER_API_KEY', 'OPENROUTER_API_KEY'])
+          ? 'openrouter'
+          : firstEnv(['GROQ_API_KEY'])
+            ? 'groq'
+            : firstEnv(['GEMINI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY'])
+              ? 'gemini'
+              : undefined;
+
+    if (openAiProvider === 'gemini') {
+      return {
+        modelName: 'google/gemini-2.5-flash',
+        apiKey: firstEnv(['GEMINI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY']),
+      };
+    }
+    if (openAiProvider === 'groq') {
+      return {
+        modelName: 'groq/openai/gpt-oss-120b',
+        apiKey: firstEnv(['GROQ_API_KEY']),
+      };
+    }
+    if (openAiProvider === 'openrouter' || openAiProvider === 'ollama') {
+      return this.createOpenAiClientLlm(
+        openAiProvider,
+        openAiProvider === provider ? cfg.ai.model : undefined,
+      );
+    }
+
     return undefined;
+  }
+
+  private createOpenAiClientLlm(
+    provider: 'openrouter' | 'ollama',
+    modelOverride?: string,
+  ): { generate: (req: any) => Promise<any> } | undefined {
+    const preset = BUILTIN_PROVIDER_PRESETS.find((p) => p.id === provider);
+    if (!preset) return undefined;
+    const apiKey = firstEnv(preset.keyEnvs || []);
+    if (preset.requiresKey && !apiKey) return undefined;
+
+    const baseUrl =
+      provider === 'ollama' && process.env.OLLAMA_BASE_URL
+        ? process.env.OLLAMA_BASE_URL
+        : preset.baseUrl;
+    const model = modelOverride || preset.model;
+
+    return {
+      generate: async (req: any) => {
+        const flatten = (content: any): string => {
+          if (typeof content === 'string') return content;
+          if (Array.isArray(content)) {
+            return content
+              .map((c) => (c?.type === 'text' ? c.text : JSON.stringify(c)))
+              .join('\n');
+          }
+          return content?.type === 'text' ? content.text : JSON.stringify(content);
+        };
+
+        const wantsJson =
+          req.responseFormat?.type === 'json_schema' ||
+          req.outputFormat === 'json_schema';
+        const schema = req.responseFormat?.schema || req.schema;
+        const messages: Array<{ role: string; content: string }> = [];
+        if (req.systemPrompt) {
+          messages.push({ role: 'system', content: String(req.systemPrompt) });
+        }
+        if (wantsJson && schema) {
+          messages.push({
+            role: 'system',
+            content: `Return ONLY valid JSON matching this schema:\n${JSON.stringify(schema)}`,
+          });
+        }
+        for (const m of req.messages || []) {
+          messages.push({ role: m.role, content: flatten(m.content) });
+        }
+
+        const res = await fetch(baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+          },
+          body: JSON.stringify({ model, temperature: 0, messages }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!res.ok) {
+          throw new Error(`Stagehand ClientLLM (${provider}) HTTP ${res.status}: ${await res.text()}`);
+        }
+        const data = (await res.json()) as any;
+        const text = String(data?.choices?.[0]?.message?.content || '').trim();
+
+        if (wantsJson) {
+          const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+          const firstBrace = cleaned.indexOf('{');
+          const lastBrace = cleaned.lastIndexOf('}');
+          const jsonText =
+            firstBrace >= 0 && lastBrace > firstBrace
+              ? cleaned.slice(firstBrace, lastBrace + 1)
+              : cleaned;
+          const parsed = JSON.parse(jsonText);
+          return {
+            role: 'assistant',
+            content: { type: 'text', text: jsonText },
+            outputFormat: 'json_schema',
+            structuredContent: parsed,
+          };
+        }
+        return {
+          role: 'assistant',
+          content: { type: 'text', text },
+          outputFormat: 'text',
+        };
+      },
+    };
   }
 
   async safeLogin(
@@ -91,12 +223,52 @@ export class StagehandBrowserService implements OnModuleDestroy {
     url: string;
     title: string;
     blockedGate: string | null;
+    handoffId?: string;
+    handoffUrl?: string;
   }> {
     assertSafeExternalUrl(url);
     const session = await this.getOrCreateSession(sessionId);
     const page = await this.getActivePage(session.stagehand);
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     const currentUrl = String((await page.url().catch(() => url)) || url);
+    const html = String(
+      (await page
+        .evaluate('document.documentElement.outerHTML')
+        .catch(() => '')) || '',
+    );
+    const gate = detectBlockingGateFromHtml(html, currentUrl);
+    const blockedGate = gate ? `${gate.type}: ${gate.reason}` : null;
+    let handoffId: string | undefined;
+    let handoffUrl: string | undefined;
+
+    if (blockedGate) {
+      const h = await this.handoff.createHandoff(page, blockedGate);
+      handoffId = h.handoffId;
+      handoffUrl = h.handoffUrl;
+    }
+
+    return {
+      sessionId: session.id,
+      url: currentUrl,
+      title: String((await page.title().catch(() => '')) || ''),
+      blockedGate,
+      ...(handoffId ? { handoffId, handoffUrl } : {}),
+    };
+  }
+
+  async resumeAfterHandoff(
+    handoffId: string,
+    sessionId?: string,
+  ): Promise<{
+    sessionId: string;
+    url: string;
+    title: string;
+    blockedGate: string | null;
+  }> {
+    await this.handoff.releaseHandoff(handoffId);
+    const session = await this.getOrCreateSession(sessionId);
+    const page = await this.getActivePage(session.stagehand);
+    const currentUrl = String((await page.url().catch(() => '')) || '');
     const html = String(
       (await page
         .evaluate('document.documentElement.outerHTML')
@@ -186,11 +358,24 @@ export class StagehandBrowserService implements OnModuleDestroy {
     const cfg = this.homeService.readConfig();
     const paths = this.homeService.ensureInitialized();
     const model = this.resolveStagehandModel();
-    const headless = overrides?.headless ?? cfg.browser.headless;
+    if (!model) {
+      throw new Error(
+        'Nenhum LLM configurado para o Stagehand. Execute /provider ou defina GROQ_API_KEY, GEMINI_API_KEY ou OPEN_ROUTER_API_KEY.',
+      );
+    }
+    const headless = overrides?.headless ?? cfg.browser.headless ?? true;
     const userDataDir = cfg.browser.userDataDir || paths.browserProfileDir;
 
     return Stagehand.create({
-      browser: await localBrowser.launch({ headless, userDataDir }),
+      browser: await localBrowser.launch({
+        headless,
+        userDataDir,
+        locale: 'pt-BR',
+        args: [
+          '--disable-blink-features=AutomationControlled',
+          `--user-agent=${DEFAULT_USER_AGENT}`,
+        ],
+      }),
       ...(model ? { model: model as any } : {}),
     });
   }
@@ -200,16 +385,8 @@ export class StagehandBrowserService implements OnModuleDestroy {
     overrides?: { headless?: boolean },
   ): Promise<ManagedSession> {
     await this.pruneExpiredSessions();
-    if (overrides?.headless === false && this.sessions.size > 0) {
-      await this.onModuleDestroy();
-      await new Promise((r) => setTimeout(r, 500));
-      const profileDir =
-        this.homeService.readConfig().browser.userDataDir ||
-        this.homeService.getPaths().browserProfileDir;
-      for (const lockFile of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
-        fs.rmSync(path.join(profileDir, lockFile), { force: true });
-      }
-    }
+    const desiredHeadless =
+      overrides?.headless ?? this.homeService.readConfig().browser.headless ?? true;
 
     const targetId =
       sessionId && this.sessions.has(sessionId)
@@ -219,13 +396,30 @@ export class StagehandBrowserService implements OnModuleDestroy {
           : undefined;
     if (targetId && this.sessions.has(targetId)) {
       const existing = this.sessions.get(targetId)!;
-      existing.lastUsedAt = Date.now();
-      return existing;
+      if (existing.headless === desiredHeadless) {
+        existing.lastUsedAt = Date.now();
+        return existing;
+      }
+      await this.closeSession(targetId);
+      await new Promise((r) => setTimeout(r, 500));
+      const profileDir =
+        this.homeService.readConfig().browser.userDataDir ||
+        this.homeService.getPaths().browserProfileDir;
+      for (const lockFile of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+        fs.rmSync(path.join(profileDir, lockFile), { force: true });
+      }
     }
 
     const id = sessionId || crypto.randomUUID().slice(0, 8);
-    const stagehand = await this.createStagehandInstance(overrides);
-    const session: ManagedSession = { id, stagehand, lastUsedAt: Date.now() };
+    const stagehand = await this.createStagehandInstance({
+      headless: desiredHeadless,
+    });
+    const session: ManagedSession = {
+      id,
+      stagehand,
+      headless: desiredHeadless,
+      lastUsedAt: Date.now(),
+    };
     this.sessions.set(id, session);
     return session;
   }

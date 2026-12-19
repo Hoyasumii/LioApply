@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# JobSearchBot - Script de Execução Agendada (Cron) e Watchdog do Listener
+# LioApply - Gerenciador do Daemon do Agente (WhatsApp 24/7 + Cron Agêntico)
 # ==============================================================================
 
 set -e
@@ -20,20 +20,20 @@ fi
 LOG_FILE="$PROJECT_DIR/cron.log"
 LISTENER_LOG="$PROJECT_DIR/listener.log"
 
-# Função para garantir que o receptor sob demanda (--listen) esteja rodando
-ensure_listener() {
+# Função para garantir que o daemon unificado (`dist/cli.js start`) esteja rodando
+ensure_daemon() {
     local force_restart="${1:-false}"
 
     if [ "$force_restart" = "true" ]; then
-        pkill -f "dist/main.*--listen" 2>/dev/null || true
+        pkill -f "dist/(main|cli).*(--listen|start)" 2>/dev/null || true
         for _ in 1 2 3 4 5; do
-            pgrep -f "dist/main.*--listen" > /dev/null 2>&1 || break
+            pgrep -f "dist/(main|cli).*(--listen|start)" > /dev/null 2>&1 || break
             sleep 1
         done
-        pkill -9 -f "dist/main.*--listen" 2>/dev/null || true
+        pkill -9 -f "dist/(main|cli).*(--listen|start)" 2>/dev/null || true
     fi
 
-    if ! pgrep -f "dist/main.*--listen" > /dev/null 2>&1; then
+    if ! pgrep -f "dist/(main|cli).*(--listen|start)" > /dev/null 2>&1; then
         # Descobre o IP do gateway Docker para a Evolution API conseguir chamar o host
         GATEWAY_IP=$(docker inspect evolution_api --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' 2>/dev/null | head -n 1 || true)
         if [ -z "$GATEWAY_IP" ]; then
@@ -41,25 +41,14 @@ ensure_listener() {
         fi
         export WEBHOOK_HOST_IP="$GATEWAY_IP"
 
-        echo "🎧 [$(date '+%Y-%m-%d %H:%M:%S')] Iniciando listener WhatsApp (/cv) em background (Gateway: $WEBHOOK_HOST_IP)..." >> "$LISTENER_LOG"
-        nohup node "$PROJECT_DIR/dist/main.js" --listen >> "$LISTENER_LOG" 2>&1 &
+        echo "🤖 [$(date '+%Y-%m-%d %H:%M:%S')] Iniciando daemon LioApply (WhatsApp + /board + cron agêntico, Gateway: $WEBHOOK_HOST_IP)..." >> "$LISTENER_LOG"
+        nohup node "$PROJECT_DIR/dist/cli.js" start >> "$LISTENER_LOG" 2>&1 &
     fi
 }
 
-# Se chamado com --restart-listener (ex: pelo deploy do GitHub Actions), apenas reinicia o listener e sai
-if [ "${1:-}" = "--restart-listener" ]; then
-    ensure_listener "true"
-    echo "✅ Listener WhatsApp reiniciado em background."
-    exit 0
-fi
-
-echo "==========================================================" >> "$LOG_FILE"
-echo "🕒 [$(date '+%Y-%m-%d %H:%M:%S')] Iniciando JobSearchBot..." >> "$LOG_FILE"
-echo "==========================================================" >> "$LOG_FILE"
-
-# Verifica se a build (dist) existe; se não existir, tenta compilar
-if [ ! -f "$PROJECT_DIR/dist/main.js" ]; then
-    echo "⚠️ Arquivo dist/main.js não encontrado. Compilando projeto..." >> "$LOG_FILE"
+# Verifica se a build (dist/cli.js) existe; se não existir, compila
+if [ ! -f "$PROJECT_DIR/dist/cli.js" ]; then
+    echo "⚠️ Arquivo dist/cli.js não encontrado. Compilando projeto..." >> "$LOG_FILE"
     if command -v pnpm &> /dev/null; then
         pnpm run build >> "$LOG_FILE" 2>&1
     elif command -v npm &> /dev/null; then
@@ -70,17 +59,23 @@ if [ ! -f "$PROJECT_DIR/dist/main.js" ]; then
     fi
 fi
 
-# Garante que o listener de comandos (/cv) esteja rodando na VPS
-ensure_listener "false"
-
-# Executa o bot (one-shot cron) e direciona a saída para o log
-node "$PROJECT_DIR/dist/main.js" >> "$LOG_FILE" 2>&1
-EXIT_CODE=$?
-
-if [ $EXIT_CODE -eq 0 ]; then
-    echo "✅ [$(date '+%Y-%m-%d %H:%M:%S')] Execução concluída com sucesso." >> "$LOG_FILE"
-else
-    echo "❌ [$(date '+%Y-%m-%d %H:%M:%S')] Execução finalizada com erro (código: $EXIT_CODE)." >> "$LOG_FILE"
+# Se chamado com --restart-listener (ex: pelo deploy do GitHub Actions), reinicia o daemon e sai
+if [ "${1:-}" = "--restart-listener" ]; then
+    ensure_daemon "true"
+    echo "✅ Daemon LioApply reiniciado em background."
+    exit 0
 fi
 
-exit $EXIT_CODE
+# Se chamado com --once, executa uma busca agêntica one-shot (sem duplicar o daemon)
+if [ "${1:-}" = "--once" ]; then
+    echo "==========================================================" >> "$LOG_FILE"
+    echo "🕒 [$(date '+%Y-%m-%d %H:%M:%S')] Executando busca agêntica one-shot..." >> "$LOG_FILE"
+    node "$PROJECT_DIR/dist/cli.js" search >> "$LOG_FILE" 2>&1
+    EXIT_CODE=$?
+    echo "✅ Finalizado com código: $EXIT_CODE" >> "$LOG_FILE"
+    exit $EXIT_CODE
+fi
+
+# Comportamento padrão: garante que o daemon (WhatsApp 24/7 + cron interno) esteja ativo
+ensure_daemon "false"
+exit 0

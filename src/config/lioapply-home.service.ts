@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -27,7 +27,8 @@ export const DEFAULT_AGENT_SOURCES: AgentSourceConfig[] = [
     type: 'browser',
     enabled: true,
     requiresLogin: true,
-    notes: 'Vagas compartilhadas em posts no feed do LinkedIn (requer Safe Login).',
+    notes:
+      'Vagas compartilhadas em posts no feed do LinkedIn (requer Safe Login).',
   },
   {
     id: 'glassdoor',
@@ -66,7 +67,18 @@ export const DEFAULT_AGENT_SOURCES: AgentSourceConfig[] = [
 
 @Injectable()
 export class LioApplyHomeService {
-  constructor(private readonly customHomeDir?: string) {}
+  private readonly configListeners = new Set<
+    (config: LioAgentConfig) => void
+  >();
+
+  constructor(@Optional() private readonly customHomeDir?: string) {}
+
+  onConfigUpdated(listener: (config: LioAgentConfig) => void): () => void {
+    this.configListeners.add(listener);
+    return () => {
+      this.configListeners.delete(listener);
+    };
+  }
 
   getHomeDir(): string {
     return path.resolve(
@@ -136,7 +148,14 @@ export class LioApplyHomeService {
         try {
           const parsed = parseYamlObject(
             fs.readFileSync(legacyJobsConfig, 'utf8'),
-          ) as Record<string, any> | null;
+          ) as {
+            profile?: {
+              targetRoles?: unknown[];
+              stack?: unknown[];
+              excludedTerms?: unknown[];
+            };
+            classifier?: { provider?: string; model?: string };
+          } | null;
           if (parsed?.profile) {
             if (Array.isArray(parsed.profile.targetRoles)) {
               base.profile.targetRoles = parsed.profile.targetRoles.map(String);
@@ -151,11 +170,19 @@ export class LioApplyHomeService {
           }
           if (
             parsed?.classifier?.provider &&
-            ['groq', 'gemini', 'openrouter', 'ollama'].includes(
-              String(parsed.classifier.provider),
+            (['groq', 'gemini', 'openrouter', 'ollama'] as const).includes(
+              parsed.classifier.provider as
+                | 'groq'
+                | 'gemini'
+                | 'openrouter'
+                | 'ollama',
             )
           ) {
-            base.ai.provider = parsed.classifier.provider;
+            base.ai.provider = parsed.classifier.provider as
+              | 'groq'
+              | 'gemini'
+              | 'openrouter'
+              | 'ollama';
             base.ai.model = parsed.classifier.model;
           }
           base.onboarded = base.profile.targetRoles.length > 0;
@@ -191,13 +218,21 @@ export class LioApplyHomeService {
     const current = this.readConfig();
     const updated = this.mergeConfig(current, patch);
     this.writeYamlFile(this.getPaths().configFile, updated);
+    for (const listener of this.configListeners) {
+      listener(updated);
+    }
     return updated;
   }
 
   readCvYaml(): Record<string, unknown> | null {
     const paths = this.ensureInitialized();
     if (!fs.existsSync(paths.cvFile)) return null;
-    return (parseYamlObject(fs.readFileSync(paths.cvFile, 'utf8')) as Record<string, unknown>) || null;
+    return (
+      (parseYamlObject(fs.readFileSync(paths.cvFile, 'utf8')) as Record<
+        string,
+        unknown
+      >) || null
+    );
   }
 
   updateCvYaml(cv: Record<string, unknown>): string {
@@ -213,18 +248,17 @@ export class LioApplyHomeService {
 
   private mergeConfig(
     base: LioAgentConfig,
-    patch: Partial<LioAgentConfig> | Record<string, any>,
+    patch: Partial<LioAgentConfig> | Record<string, unknown>,
   ): LioAgentConfig {
+    const p = patch as Partial<LioAgentConfig>;
     return {
       ...base,
-      ...patch,
-      ai: { ...base.ai, ...(patch.ai || {}) },
-      profile: { ...base.profile, ...(patch.profile || {}) },
-      browser: { ...base.browser, ...(patch.browser || {}) },
-      schedule: { ...base.schedule, ...(patch.schedule || {}) },
-      sources: Array.isArray(patch.sources)
-        ? patch.sources
-        : base.sources,
+      ...p,
+      ai: { ...base.ai, ...(p.ai || {}) },
+      profile: { ...base.profile, ...(p.profile || {}) },
+      browser: { ...base.browser, ...(p.browser || {}) },
+      schedule: { ...base.schedule, ...(p.schedule || {}) },
+      sources: Array.isArray(p.sources) ? p.sources : base.sources,
     };
   }
 
