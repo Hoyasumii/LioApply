@@ -683,8 +683,13 @@ export class LioMcpService {
       // Shared State & Funnel
       case 'lioapply_config_read':
         return this.homeService.readConfig();
-      case 'lioapply_config_update':
-        return this.homeService.updateConfig(args);
+      case 'lioapply_config_update': {
+        const updated = this.homeService.updateConfig(args);
+        if (args.ai !== undefined) {
+          this.classifierService.initializeProvider();
+        }
+        return updated;
+      }
       case 'lioapply_cv_read':
         return { cv: this.homeService.readCvYaml() };
       case 'lioapply_cv_update':

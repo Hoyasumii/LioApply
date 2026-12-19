@@ -132,7 +132,14 @@ Copie `.env.example` para `.env` e informe as chaves que desejar usar:
 # Provedores de IA (pelo menos 1)
 GROQ_API_KEY=gsk_...
 # GEMINI_API_KEY=AIza...
-# OPEN_ROUTER_API_KEY=sk-or-v1-...
+# OPENROUTER_API_KEY=sk-or-v1-...
+
+# Overrides opcionais de provider/modelo/timeout (também lê ~/.lioapply/config.yaml -> ai.*)
+# CV_PROVIDER=openrouter
+# CV_MODEL=google/gemini-2.5-flash
+# CV_FALLBACK_PROVIDERS=openrouter,gemini
+# OPENROUTER_MODEL=google/gemini-2.5-flash
+# LLM_HTTP_TIMEOUT_MS=180000
 
 # Opcionais (para modo WhatsApp / PostgreSQL)
 DATABASE_CONNECTION_URI=postgresql://postgres:PASSWORD@localhost:5432/postgres?schema=public

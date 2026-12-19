@@ -2,6 +2,8 @@ import { Injectable, Optional } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { JobConfigService } from '../../config/job-config.service';
+import { LioApplyHomeService } from '../../config/lioapply-home.service';
+import { LioAgentConfig } from '../../interfaces/agent-config/agent-config.interface';
 import {
   BaseCvData,
   CvOptimizationConfig,
@@ -12,10 +14,11 @@ import { findExistingFile, parseYamlObject } from '../../utils/yaml';
 @Injectable()
 export class CvConfigService {
   private cachedBaseCv: BaseCvData | null = null;
-  private cachedBaseCvPath: string | null = null;
+  private cachedBaseCvKey: string | null = null;
 
   constructor(
     @Optional() private readonly jobConfigService?: JobConfigService,
+    @Optional() private readonly homeService?: LioApplyHomeService,
   ) {}
 
   getCvOptimizationConfig(): CvOptimizationConfig {
@@ -24,6 +27,16 @@ export class CvConfigService {
       yamlCv = this.jobConfigService?.getConfig?.()?.cvOptimization;
     } catch {
       yamlCv = undefined;
+    }
+
+    let homeAi: LioAgentConfig['ai'] | undefined;
+    let homeCvFile: string | undefined;
+    try {
+      homeAi = this.homeService?.readConfig?.()?.ai;
+      homeCvFile = this.homeService?.getPaths?.()?.cvFile;
+    } catch {
+      homeAi = undefined;
+      homeCvFile = undefined;
     }
 
     const envProvider = process.env.CV_PROVIDER?.trim();
@@ -35,16 +48,28 @@ export class CvConfigService {
           .map((p) => String(p).trim().toLowerCase())
           .filter(Boolean)
       : undefined;
+    const homeFallbacks = Array.isArray(homeAi?.fallbackProviders)
+      ? homeAi.fallbackProviders
+          .map((p) => String(p).trim().toLowerCase())
+          .filter(Boolean)
+      : undefined;
+
+    const defaultBaseCvPath =
+      homeCvFile && fs.existsSync(homeCvFile)
+        ? homeCvFile
+        : path.resolve(process.cwd(), 'cv.base.yaml');
 
     return {
-      provider: envProvider || yamlCv?.provider || 'auto',
-      model: process.env.CV_MODEL?.trim() || yamlCv?.model,
+      provider: envProvider || yamlCv?.provider || homeAi?.provider || 'auto',
+      model: process.env.CV_MODEL?.trim() || yamlCv?.model || homeAi?.model,
       baseUrl: process.env.CV_BASE_URL?.trim() || yamlCv?.baseUrl,
       baseCvPath:
-        process.env.CV_BASE_PATH ||
-        yamlCv?.baseCvPath ||
-        path.resolve(process.cwd(), 'cv.base.yaml'),
-      fallbackProviders: envFallbacks?.length ? envFallbacks : yamlFallbacks,
+        process.env.CV_BASE_PATH || yamlCv?.baseCvPath || defaultBaseCvPath,
+      fallbackProviders: envFallbacks?.length
+        ? envFallbacks
+        : yamlFallbacks?.length
+          ? yamlFallbacks
+          : homeFallbacks,
     };
   }
 
@@ -53,26 +78,45 @@ export class CvConfigService {
     const resolvedBase = path.isAbsolute(baseCvPath)
       ? baseCvPath
       : path.resolve(process.cwd(), baseCvPath);
-    if (this.cachedBaseCv && this.cachedBaseCvPath === resolvedBase)
-      return this.cachedBaseCv;
+
+    let homeCvFile: string | undefined;
+    try {
+      homeCvFile = this.homeService?.getPaths?.()?.cvFile;
+    } catch {
+      homeCvFile = undefined;
+    }
 
     const cvPath = findExistingFile([
       resolvedBase,
+      ...(homeCvFile ? [homeCvFile] : []),
       path.resolve(process.cwd(), 'cv.base.yaml'),
       path.resolve(process.cwd(), 'cv.base.example.yaml'),
       '/usr/src/app/cv.base.yaml',
     ]);
 
-    const parsed = cvPath
-      ? parseYamlObject<BaseCvData>(fs.readFileSync(cvPath, 'utf8'))
-      : undefined;
-    if (parsed?.name) {
-      this.cachedBaseCvPath = resolvedBase;
-      return (this.cachedBaseCv = parsed);
+    if (cvPath) {
+      let mtimeMs = 0;
+      try {
+        mtimeMs = fs.statSync(cvPath).mtimeMs;
+      } catch {
+        mtimeMs = 0;
+      }
+      const cacheKey = `${cvPath}:${mtimeMs}`;
+      if (this.cachedBaseCv && this.cachedBaseCvKey === cacheKey) {
+        return this.cachedBaseCv;
+      }
+
+      const parsed = parseYamlObject<BaseCvData>(
+        fs.readFileSync(cvPath, 'utf8'),
+      );
+      if (parsed?.name) {
+        this.cachedBaseCvKey = cacheKey;
+        return (this.cachedBaseCv = parsed);
+      }
     }
 
     throw new Error(
-      "Currículo base não encontrado: crie o arquivo 'cv.base.yaml' na raiz do projeto ou defina CV_BASE_PATH no ambiente.",
+      "Currículo base não encontrado: crie o arquivo 'cv.base.yaml' (ou ~/.lioapply/cv.yaml) ou defina CV_BASE_PATH no ambiente.",
     );
   }
 }

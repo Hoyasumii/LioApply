@@ -6,6 +6,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { JobConfigService } from '../../config/job-config.service';
+import { LioApplyHomeService } from '../../config/lioapply-home.service';
+import { LioAgentConfig } from '../../interfaces/agent-config/agent-config.interface';
 import {
   ClassifierProvider,
   ClassifierProviderConfig,
@@ -59,6 +61,7 @@ export class ClassifierService implements OnModuleInit {
     @Optional() private readonly configService: JobConfigService | undefined,
     @Inject(CLASSIFIER_PROVIDERS)
     private readonly providers: ClassifierProvider[],
+    @Optional() private readonly homeService?: LioApplyHomeService,
   ) {}
 
   onModuleInit() {
@@ -72,10 +75,17 @@ export class ClassifierService implements OnModuleInit {
     this.lastExhaustedError = null;
 
     const yaml = this.configService?.getClassifierConfig?.();
+    let homeAi: LioAgentConfig['ai'] | undefined;
+    try {
+      homeAi = this.homeService?.readConfig?.()?.ai;
+    } catch {
+      homeAi = undefined;
+    }
     const requested = (
       override?.provider ||
       process.env.CLASSIFIER_PROVIDER ||
       yaml?.provider ||
+      homeAi?.provider ||
       'auto'
     )
       .trim()
@@ -95,7 +105,11 @@ export class ClassifierService implements OnModuleInit {
     const resolution = provider.createClient({
       provider: id,
       apiKey: override?.apiKey || process.env.CLASSIFIER_API_KEY,
-      model: override?.model || process.env.CLASSIFIER_MODEL || yaml?.model,
+      model:
+        override?.model ||
+        process.env.CLASSIFIER_MODEL ||
+        yaml?.model ||
+        homeAi?.model,
       baseUrl:
         override?.baseUrl || process.env.CLASSIFIER_BASE_URL || yaml?.baseUrl,
     });
@@ -105,7 +119,7 @@ export class ClassifierService implements OnModuleInit {
     this.activeProviderName = resolution.name;
     this.resolutions = [
       resolution,
-      ...this.buildFallbackResolutions(id, yaml, override),
+      ...this.buildFallbackResolutions(id, yaml, override, homeAi),
     ];
     const fallbackNames = this.resolutions.slice(1).map((r) => r.name);
     const fallbackSuffix =
@@ -121,12 +135,22 @@ export class ClassifierService implements OnModuleInit {
     primaryId: ClassifierProviderType,
     yaml?: Partial<ClassifierProviderConfig>,
     override?: Partial<ClassifierProviderConfig>,
+    homeAi?: LioAgentConfig['ai'],
   ): ClassifierResolution[] {
     const envFallbacks = process.env.CLASSIFIER_FALLBACK_PROVIDERS
       ? csv(process.env.CLASSIFIER_FALLBACK_PROVIDERS)
       : undefined;
+    const homeFallbacks = Array.isArray(homeAi?.fallbackProviders)
+      ? homeAi.fallbackProviders
+          .map((p) => String(p).trim().toLowerCase())
+          .filter(Boolean)
+      : undefined;
     const explicitList =
-      override?.fallbackProviders || envFallbacks || yaml?.fallbackProviders;
+      override?.fallbackProviders ||
+      envFallbacks ||
+      (yaml?.fallbackProviders?.length
+        ? yaml.fallbackProviders
+        : homeFallbacks);
 
     const candidateIds: string[] = explicitList?.length
       ? explicitList.map((x) =>

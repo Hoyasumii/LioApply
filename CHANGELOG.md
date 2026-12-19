@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-19
+
+### Fixed
+- **Unified `~/.lioapply/config.yaml` AI Fallback for CV & Classifier:** `CvConfigService` and `ClassifierService` now fall back to `ai.provider`, `ai.model`, and `ai.fallbackProviders` in `~/.lioapply/config.yaml` when neither env vars nor `jobs.config.yaml` are set. `CvConfigService.getBaseCv()` also checks `~/.lioapply/cv.yaml` with `mtimeMs`-aware cache invalidation, and MCP `lioapply_config_update` re-initializes `ClassifierService` immediately when `ai` changes.
+- **Accurate AI Failure Titles (`provider-fallback.ts`):** Differentiated `buildFriendlyProviderExhaustedMessage` headings and hints for timeouts (`LLM_HTTP_TIMEOUT_MS`), auth/Cloudflare blocks (`401`/`403`/`1010`), quota/rate-limits (`429`), and generic errors.
+- **README Env Docs:** Documented `OPENROUTER_API_KEY`, `CV_PROVIDER`, `CV_MODEL`, `CV_FALLBACK_PROVIDERS`, `OPENROUTER_MODEL`, and `LLM_HTTP_TIMEOUT_MS`.
+
 ## [1.0.2] - 2026-12-19
 
 ### Fixed

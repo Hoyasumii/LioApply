@@ -59,12 +59,17 @@ import { JobDeduplicationService } from './utils/deduplication';
       useFactory: (
         jobConfigService: JobConfigService,
         providers: ReturnType<typeof createProviders>,
+        homeService: LioApplyHomeService,
       ) => {
-        const service = new ClassifierService(jobConfigService, providers);
+        const service = new ClassifierService(
+          jobConfigService,
+          providers,
+          homeService,
+        );
         service.initializeProvider();
         return service;
       },
-      inject: [JobConfigService, CLASSIFIER_PROVIDERS],
+      inject: [JobConfigService, CLASSIFIER_PROVIDERS, LioApplyHomeService],
     },
     JobDigestFormatter,
     CvConfigService,

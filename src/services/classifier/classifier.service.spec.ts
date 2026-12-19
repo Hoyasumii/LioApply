@@ -330,7 +330,7 @@ describe('ClassifierService (System-One multi-provider)', () => {
       const exhausted = service.getLastExhaustedError();
       expect(exhausted).not.toBeNull();
       expect(exhausted?.attemptedProviders).toEqual(['groq', 'gemini']);
-      expect(exhausted?.message).toContain('Limite de IA atingido no LioApply');
+      expect(exhausted?.message).toContain('Falha na chamada de IA no LioApply');
     });
   });
 });
