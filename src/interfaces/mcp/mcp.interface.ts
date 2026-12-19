@@ -1,6 +1,10 @@
 import { UserProfileCriteria } from '../classifier/system-one.interface';
 import { JobEvaluationResult } from '../classifier/classifier.interface';
-import { TailoredCvEvaluation } from '../cv/cv.interface';
+import {
+  CvTailoredPatchDto,
+  SupportedCvLanguage,
+  TailoredCvEvaluation,
+} from '../cv/cv.interface';
 
 export interface McpToolDefinition {
   name: string;
@@ -82,4 +86,12 @@ export interface McpOptimizeCvOutput {
   filePath: string;
   pdfSizeBytes: number;
   evaluation: TailoredCvEvaluation;
+}
+
+export interface McpCompileCvInput {
+  title: string;
+  company?: string;
+  language?: SupportedCvLanguage;
+  patch: Partial<CvTailoredPatchDto>;
+  outputPath?: string;
 }

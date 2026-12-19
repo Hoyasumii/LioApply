@@ -100,7 +100,7 @@ src/
 
 ---
 
-## 3. Native MCP Tool Catalog (`lioapply mcp` — 20 Tools)
+## 3. Native MCP Tool Catalog (`lioapply mcp` — 21 Tools)
 
 | Group | Tool | Purpose |
 | :--- | :--- | :--- |
@@ -116,7 +116,8 @@ src/
 | **Deduplication & Classification** *(token-saving filter)* | `lioapply_deduplicate_jobs` | Deduplicate job batch by title, company, and canonical URL |
 | | `lioapply_classify_jobs` | Optionally deduplicate and evaluate batch via Jev / Groq / Gemini / OpenRouter / Ollama |
 | | `lioapply_get_classification_rubric` | Return System-One Noul rubric and active user criteria |
-| **CV Optimization** *(unchanged)* | `lioapply_optimize_cv` | Tailor ATS resume via LLM + Jev audit + Typst PDF |
+| **CV Optimization** | `lioapply_optimize_cv` | Tailor ATS resume via LLM (+ optional Jev audit) + Typst PDF |
+| | `lioapply_compile_cv` | Compile ATS Typst PDF directly from a host-agent JSON patch (zero LLM calls) |
 | **State & Funnel (`~/.lioapply/`)** | `lioapply_config_read` / `lioapply_config_update` | Read/update `~/.lioapply/config.yaml` |
 | | `lioapply_cv_read` / `lioapply_cv_update` | Read/update `~/.lioapply/cv.yaml` |
 | | `lioapply_list_applications`, `lioapply_track_application`, `lioapply_update_application_status` | Query and manage tracked job applications |

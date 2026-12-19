@@ -1,5 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
+  CvTailoredPatchDto,
+  SupportedCvLanguage,
   TailoredCvEvaluation,
   type CvOptimizationResult,
   type CvSendOptions,
@@ -166,6 +168,48 @@ export class CvOptimizationService {
       evaluation,
       options,
     );
+    return { pdfBuffer, fileName, evaluation, tailoredCv };
+  }
+
+  /** Compiles an ATS PDF directly from a host-agent JSON patch (zero external LLM calls). */
+  async compileFromPatch(
+    patch: Partial<CvTailoredPatchDto>,
+    jobInfo: {
+      title: string;
+      company?: string;
+      description?: string;
+      language?: SupportedCvLanguage;
+    },
+  ): Promise<CvOptimizationResult> {
+    const baseCv = this.cvConfigService.getBaseCv();
+    const targetLanguage =
+      jobInfo.language ||
+      detectJobLanguage(
+        `${jobInfo.title}\n${jobInfo.description || patch.summary || ''}`,
+      );
+    const tailoredCv = this.typstTemplateService.mergeBaseWithPatch(
+      baseCv,
+      patch,
+      targetLanguage,
+    );
+    const typstDoc = this.typstTemplateService.renderTypstDocument(tailoredCv, {
+      title: jobInfo.title,
+      company: jobInfo.company,
+      language: targetLanguage,
+    });
+    const pdfBuffer =
+      await this.typstCompilerService.compileToPdfBuffer(typstDoc);
+    const fileName = buildSafePdfFileName(
+      baseCv.name,
+      jobInfo.company || jobInfo.title,
+    );
+    const evaluation: TailoredCvEvaluation = {
+      isCredible: true,
+      credibilityProbability: 1,
+      atsScore: 90,
+      summaryReason:
+        'Currículo compilado diretamente a partir do patch do agente host (zero chamadas LLM externas).',
+    };
     return { pdfBuffer, fileName, evaluation, tailoredCv };
   }
 

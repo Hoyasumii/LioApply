@@ -29,7 +29,10 @@ describe('LioMcpService', () => {
     getActiveProviderName: jest.Mock;
     evaluateJobsBatch: jest.Mock;
   };
-  let mockCvService: { optimizeForJobInput: jest.Mock };
+  let mockCvService: {
+    optimizeForJobInput: jest.Mock;
+    compileFromPatch: jest.Mock;
+  };
   let mockTracking: {
     listApplications: jest.Mock;
     trackApplication: jest.Mock;
@@ -136,6 +139,16 @@ describe('LioMcpService', () => {
           summaryReason: 'Alto alinhamento ATS',
         },
       }),
+      compileFromPatch: jest.fn().mockResolvedValue({
+        fileName: 'Curriculo_Compiled.pdf',
+        pdfBuffer: Buffer.from('%PDF-1.4 compiled'),
+        evaluation: {
+          isCredible: true,
+          credibilityProbability: 1,
+          atsScore: 90,
+          summaryReason: 'Zero LLM',
+        },
+      }),
     };
 
     mockTracking = {
@@ -173,14 +186,15 @@ describe('LioMcpService', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('registers all 20 agent-focused MCP tools across browser, filter, CV, and state groups', () => {
+  it('registers all 21 agent-focused MCP tools across browser, filter, CV, and state groups', () => {
     const names = service.listToolDefinitions().map((t) => t.name);
-    expect(names).toHaveLength(20);
+    expect(names).toHaveLength(21);
     expect(names).toContain('lioapply_browser_navigate');
     expect(names).toContain('lioapply_browser_resume_handoff');
     expect(names).toContain('lioapply_deduplicate_jobs');
     expect(names).toContain('lioapply_classify_jobs');
     expect(names).toContain('lioapply_get_classification_rubric');
+    expect(names).toContain('lioapply_compile_cv');
     expect(names).toContain('lioapply_optimize_cv');
     expect(names).toContain('lioapply_config_read');
     expect(names).toContain('lioapply_list_applications');
@@ -328,11 +342,27 @@ describe('LioMcpService', () => {
         company: 'Acme',
         description: 'TypeScript + NestJS',
       },
-      { skipAudit: true },
+      { skipAudit: true, sendWhatsapp: false },
     );
     expect(res.fileName).toBe('Curriculo_Acme.pdf');
     expect(fs.existsSync(res.filePath)).toBe(true);
     expect(res.evaluation.atsScore).toBe(91);
+  });
+
+  it('compiles a tailored PDF directly via lioapply_compile_cv without external LLM calls', async () => {
+    const res = (await service.callTool('lioapply_compile_cv', {
+      title: 'Backend Node.js',
+      company: 'Acme',
+      language: 'pt',
+      patch: { summary: 'Resumo direto do host' },
+    })) as McpOptimizeCvOutput;
+
+    expect(mockCvService.compileFromPatch).toHaveBeenCalledWith(
+      { summary: 'Resumo direto do host' },
+      { title: 'Backend Node.js', company: 'Acme', language: 'pt' },
+    );
+    expect(res.fileName).toBe('Curriculo_Compiled.pdf');
+    expect(fs.existsSync(res.filePath)).toBe(true);
   });
 
   it('delegates config, cv, and application tracking tools cleanly', async () => {

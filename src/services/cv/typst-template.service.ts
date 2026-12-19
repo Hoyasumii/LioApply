@@ -45,7 +45,7 @@ const TYPST_LAYOUT = `#set page(paper: "a4", margin: (top: 1.5cm, bottom: 1.5cm,
 
 const PT_UNTRANSLATED_LABELS = new Set(
   [
-    ...Object.values(SECTION_TITLES_BY_LANG.pt),
+    ...(Object.values(SECTION_TITLES_BY_LANG.pt) as string[]),
     ...Object.values(TECH_LABELS_BY_LANG.pt),
   ].map((s) => s.toLowerCase()),
 );
@@ -72,23 +72,42 @@ export class TypstTemplateService {
     const langTechLabels = TECH_LABELS_BY_LANG[lang];
     const keepBaseLabels = lang === 'pt';
 
+    const safeContact =
+      baseCv.contact && typeof baseCv.contact === 'object'
+        ? baseCv.contact
+        : { email: '', linkedin: '', github: '' };
+    const safeEducation = Array.isArray(baseCv.education)
+      ? baseCv.education
+      : [];
+    const safeLanguages = Array.isArray(baseCv.languages)
+      ? baseCv.languages
+      : [];
+    const safeExperience = Array.isArray(baseCv.experience)
+      ? baseCv.experience
+      : [];
+    const safeProjects = Array.isArray(baseCv.projects) ? baseCv.projects : [];
+    const safeTechnologies =
+      baseCv.technologies && typeof baseCv.technologies === 'object'
+        ? baseCv.technologies
+        : {};
+
     return {
       name: baseCv.name,
-      contact: { ...baseCv.contact },
-      education: nonEmptyArr(patch.education, baseCv.education),
-      languages: nonEmptyArr(patch.languages, baseCv.languages),
+      contact: { ...safeContact },
+      education: nonEmptyArr(patch.education, safeEducation),
+      languages: nonEmptyArr(patch.languages, safeLanguages),
       certifications: nonEmptyArr(
         patch.certifications,
         baseCv.certifications || [],
       ),
       headline: nonEmpty(patch.headline, baseCv.headline),
       summary: nonEmpty(patch.summary, baseCv.summary)!,
-      experience: nonEmptyArr(patch.experience, baseCv.experience),
-      projects: nonEmptyArr(patch.projects, baseCv.projects),
+      experience: nonEmptyArr(patch.experience, safeExperience),
+      projects: nonEmptyArr(patch.projects, safeProjects),
       technologies:
         patch.technologies && Object.keys(patch.technologies).length > 0
-          ? { ...baseCv.technologies, ...patch.technologies }
-          : baseCv.technologies,
+          ? { ...safeTechnologies, ...patch.technologies }
+          : safeTechnologies,
       techLabels: {
         ...langTechLabels,
         ...(keepBaseLabels ? baseCv.techLabels : undefined),
@@ -195,7 +214,7 @@ export class TypstTemplateService {
     return items
       .map(
         (exp) =>
-          `#twocol([*${this.escapeTypst(exp.title)}*], [${this.escapeTypst(exp.dates)}])\n#v(-4pt)\n#twocol([_${this.escapeTypst(exp.company)}_], [_${this.escapeTypst(exp.location)}_])\n#v(-2pt)\n${this.renderBullets(exp.description)}\n#v(4pt)`,
+          `#block(breakable: false, width: 100%)[\n#twocol([*${this.escapeTypst(exp.title)}*], [${this.escapeTypst(exp.dates)}])\n#v(-4pt)\n#twocol([_${this.escapeTypst(exp.company)}_], [_${this.escapeTypst(exp.location)}_])\n#v(-2pt)\n${this.renderBullets(exp.description)}\n#v(4pt)\n]`,
       )
       .join('\n\n');
   }
@@ -212,7 +231,7 @@ export class TypstTemplateService {
             : `https://${proj.link}`;
           titlePart += ` | #link("${this.escapeTypstStringLiteral(href)}")[GitHub]`;
         }
-        return `#twocol([${titlePart}], [${this.escapeTypst(proj.dates)}])\n#v(-2pt)\n${this.renderBullets(proj.description)}\n#v(3pt)`;
+        return `#block(breakable: false, width: 100%)[\n#twocol([${titlePart}], [${this.escapeTypst(proj.dates)}])\n#v(-2pt)\n${this.renderBullets(proj.description)}\n#v(3pt)\n]`;
       })
       .join('\n\n');
   }

@@ -83,10 +83,13 @@ const SYSTEM_PROMPT = `Você é um especialista sênior em engenharia de curríc
 Seu objetivo é adaptar cirurgicamente as seções fornecidas do currículo do candidato para maximizar a pontuação de match na vaga alvo, SEM inventar empresas, datas ou cargos inexistentes e SEM gerar texto robótico ou inverossímil.
 
 ### REGRAS ABSOLUTAS (NÃO NEGOCIÁVEIS):
-1. Preservação Factual:
+1. Preservação Factual e Método XYZ (Valor & Impacto):
    - Mantenha exatamente as mesmas empresas, períodos (dates) e todos os projetos reais do candidato (sem adicionar, remover ou renomear projetos).
    - Ajuste o campo "headline" (título principal abaixo do nome) para refletir o título da vaga alvo e as principais stacks pedidas na vaga.
    - Você pode ajustar levemente o título das experiências principais para alinhar à nomenclatura do cargo da vaga, sem mudar a natureza real da função exercida.
+   - Reescreva os bullets de "experience" e "projects" usando o **Método Google XYZ**: "Alcançou [X] (resultado/valor de negócio ou técnico), medido por [Y] (métrica real), fazendo [Z] (ação técnica + stack da vaga)".
+   - Preserve e destaque TODOS os números/métricas reais do currículo base (ex.: 1.000+ downloads, RMSE de 3.326, 2+ anos). NUNCA invente percentuais, receitas ou métricas fictícias. Quando um bullet não tiver métrica numérica no base, use "[X] fazendo [Z]" evidenciando impacto concreto (estabilidade em produção, entrega ponta a ponta, processamento assíncrono, padronização de ambiente) em vez de listas passivas.
+   - Evite verbos fracos ("Ajudou", "Participou", "Trabalhou com"); prefira verbos fortes de ação e resultado ("Construiu", "Estruturou", "Viabilizou", "Implementou", "Estabilizou").
 2. Extração e Densidade Controlada de Palavras-Chave (ATS):
    - Identifique de 5 a 8 palavras-chave técnicas obrigatórias da vaga (linguagens, frameworks, bancos, mensageria, cloud, arquitetura, práticas).
    - Inclua essas palavras-chave de forma natural:
@@ -125,6 +128,20 @@ const OUTPUT_SCHEMA_HINT = `{
   "sectionTitles": { "summary": "<Título no idioma da vaga>", "experience": "<Título no idioma da vaga>", "projects": "<Título no idioma da vaga>", "education": "<Título no idioma da vaga>", "technologies": "<Título no idioma da vaga>", "languages": "<Título no idioma da vaga>" }
 }`;
 
+const MINIMAL_SYSTEM_PROMPT = `Você é um especialista em currículos ATS e triagem técnica humana. Adapte de forma cirúrgica e factual apenas os campos solicitados para alinhar às palavras-chave da vaga e evidenciar valor real usando o **Método Google XYZ** ("Alcançou [X] medido por [Y] fazendo [Z]").
+Regras:
+- Destaque TODOS os números/métricas reais do currículo base (ex.: downloads, RMSE, anos). NUNCA invente empresas, datas, cargos ou métricas/percentuais fictícios; quando não houver métrica numérica no base, use "[X] (valor concreto em produção/entrega/estabilidade) fazendo [Z] (ação técnica + stack da vaga)".
+- Evite verbos fracos ("Trabalhou com", "Participou de", "Ajudou"); use verbos fortes de ação e impacto ("Construiu", "Estruturou", "Implementou", "Estabilizou", "Viabilizou").
+- Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown).`;
+
+const MINIMAL_OUTPUT_SCHEMA_HINT = `{
+  "headline": "<Título alinhado à vaga> | Stack 1 · Stack 2 · Stack 3",
+  "summary": "<Resumo profissional conciso (3-4 linhas) com valor entregue e palavras-chave da vaga>",
+  "experience": [{ "title": "<Cargo>", "company": "<Empresa original>", "description": ["<Bullet XYZ com valor e métrica real se existir>"] }],
+  "projects": [{ "name": "<Nome original>", "techStack": "<Stacks>", "description": ["<Bullet XYZ com valor e métrica real se existir>"] }],
+  "technologies": { "languages": "...", "frontend": "...", "backend": "...", "databases": "...", "devops": "...", "aiAndTools": "...", "practices": "..." }
+}`;
+
 export function buildAtsCvOptimizationPrompt(
   baseCv: BaseCvData,
   jobInfo: JobPostingInfo,
@@ -144,7 +161,38 @@ export function buildAtsCvOptimizationPrompt(
   const targetLang = detectJobLanguage(
     `${jobInfo.title}\n${jobInfo.description}`,
   );
+  const baseLang = detectJobLanguage(`${headline || ''}\n${summary || ''}`);
   const targetLangDisplay = LANG_DISPLAY[targetLang];
+
+  // Fast minimal patch when the base CV is already in the job's language (~3x fewer tokens).
+  if (baseLang === targetLang) {
+    const safeExp = (Array.isArray(experience) ? experience : []).map((e) => ({
+      title: e.title,
+      company: e.company,
+      description: e.description,
+    }));
+    const safeProj = (Array.isArray(projects) ? projects : []).map((proj) => ({
+      name: proj.name,
+      techStack: proj.techStack,
+      description: proj.description,
+    }));
+    const compactUserPrompt = `### IDIOMA: ${targetLangDisplay}
+### VAGA ALVO:
+- Cargo: ${jobInfo.title}
+- Empresa: ${jobInfo.company || COMPANY_NOT_INFORMED}
+- Requisitos: ${jobInfo.description}
+
+### CAMPOS BASE (JSON):
+${JSON.stringify({ headline, summary, experience: safeExp, projects: safeProj, technologies })}
+
+Mantenha empresas, projetos e fatos originais. Reescreva os bullets no Método XYZ destacando impacto real (sem inventar métricas). Retorne APENAS JSON neste formato:
+${MINIMAL_OUTPUT_SCHEMA_HINT}`;
+    return [
+      { role: 'system', content: MINIMAL_SYSTEM_PROMPT },
+      { role: 'user', content: compactUserPrompt },
+    ];
+  }
+
   const strictTranslationDirective =
     targetLang === 'en'
       ? 'CRITICAL: Write EVERY SINGLE FIELD in English. Translate all Portuguese dates ("Atual" -> "Present", "Mai" -> "May"), locations ("Brasil" -> "Brazil", "Remoto" -> "Remote"), degrees, certifications, language names/levels ("Inglês" -> "English", "Português" -> "Portuguese", "Nativo" -> "Native"), practices, techLabels, and sectionTitles into English. Do NOT leave any Portuguese words.'

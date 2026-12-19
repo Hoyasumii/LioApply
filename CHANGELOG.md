@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-19
+
+### Added
+- **Zero-LLM MCP Tool `lioapply_compile_cv` (21 tools total):** Added `CvOptimizationService.compileFromPatch(...)` and exposed `lioapply_compile_cv` so host agents that already generate a tailored JSON patch can compile the ATS Typst PDF directly in milliseconds without calling an LLM.
+
+### Changed
+- **Google XYZ Method CV Prompts (`cv-ats.prompt.ts`):** Updated both full and minimal CV ATS prompts to emphasize measurable candidate impact using the Google XYZ method (preserving real metrics from the base CV without inventing numbers), and introduced a compact same-language minimal patch prompt (including `projects`).
+- **Typst Non-Breaking Experience & Project Blocks (`typst-template.service.ts`):** Wrapped experience and project entries in `#block(breakable: false, width: 100%)` to prevent entries from splitting across page breaks.
+
+### Fixed
+- **OpenRouter Free Model Reasoning Timeouts (`llm-provider.ts`):** Passed `reasoning: { effort: 'none', exclude: true }` in OpenRouter chat completion requests so free reasoning models return promptly instead of timing out.
+- **Safe Normalization of Partial `BaseCvData`:** Normalized optional `BaseCvData` arrays in `CvLlmService`, `CvConfigService`, and `TypstTemplateService`, fixing `Cannot read properties of undefined (reading 'length')` when `cv.yaml` omits optional sections.
+- **MCP `lioapply_optimize_cv` WhatsApp Isolation (`lio-mcp.service.ts`):** Passed `sendWhatsapp: false` in `LioMcpService.runOptimizeCv` to prevent `fetch failed` errors when `.env` contains an unreachable `EVOLUTION_API_URL`.
+
 ## [1.0.3] - 2026-12-19
 
 ### Fixed

@@ -1,6 +1,9 @@
 import { LioApplyHomeService } from '../../config/lioapply-home.service';
+import { BaseCvData } from '../../interfaces/cv/cv.interface';
 import { buildFriendlyProviderExhaustedMessage } from '../../utils/provider-fallback';
 import { CvConfigService } from './cv-config.service';
+import { CvLlmService } from './cv-llm.service';
+import { buildAtsCvOptimizationPrompt } from './prompts/cv-ats.prompt';
 
 describe('CvConfigService & provider-fallback messages', () => {
   const prevProvider = process.env.CV_PROVIDER;
@@ -104,5 +107,82 @@ describe('CvConfigService & provider-fallback messages', () => {
         'HTTP 500: Internal server error',
       ),
     ).toContain('Falha na chamada de IA');
+  });
+
+  it('parses tailored CV JSON safely when baseCv omits optional arrays (no undefined.length crash)', () => {
+    const llm = new CvLlmService(new CvConfigService());
+    const partialBase = {
+      name: 'Dev Test',
+      summary: 'Resumo original',
+      experience: [
+        {
+          title: 'Dev',
+          company: 'Acme',
+          location: 'Remoto',
+          dates: '2023 - Atual',
+          description: ['Backend Node.js'],
+        },
+      ],
+    } as unknown as BaseCvData;
+
+    const llmReply = JSON.stringify({
+      summary: 'Resumo adaptado',
+      experience: [
+        {
+          title: 'Backend Developer',
+          company: 'Acme',
+          description: ['API Node.js e TypeScript'],
+        },
+      ],
+      projects: [{ name: 'Inventado', description: ['Fake'] }],
+      education: [{ institution: 'Fake Uni', degree: 'CS' }],
+      languages: [{ language: 'English', level: 'Fluent' }],
+    });
+
+    const patch = llm.parseTailoredPatchJson(llmReply, partialBase);
+    expect(patch.summary).toBe('Resumo adaptado');
+    expect(patch.experience).toHaveLength(1);
+    expect(patch.projects).toEqual([]);
+    expect(patch.education).toEqual([]);
+    expect(patch.languages).toEqual([]);
+  });
+
+  it('uses compact minimal prompt for same-language CV optimization and full prompt for cross-language', () => {
+    const ptBase = {
+      name: 'Dev',
+      headline: 'Desenvolvedor Backend Node.js',
+      summary: 'Experiência com desenvolvimento de APIs REST e PostgreSQL.',
+      experience: [
+        {
+          title: 'Dev',
+          company: 'Acme',
+          location: 'Remoto',
+          dates: '2023 - Atual',
+          description: ['APIs em Node.js'],
+        },
+      ],
+      projects: [{ name: 'Projeto X', description: ['Descricao'] }],
+      education: [{ institution: 'UFX', degree: 'CS', dates: '2020-2024' }],
+      languages: [{ language: 'Português', level: 'Nativo' }],
+      technologies: { backend: 'Node.js' },
+    } as unknown as BaseCvData;
+
+    const sameLang = buildAtsCvOptimizationPrompt(ptBase, {
+      title: 'Desenvolvedor Backend Node.js',
+      description: 'Buscamos experiência com APIs REST, Node.js e TypeScript.',
+    });
+    expect(sameLang[0].content).toContain('Método Google XYZ');
+    expect(sameLang[1].content).toContain('Projeto X');
+    expect(sameLang[1].content).not.toContain('UFX');
+    expect(sameLang[1].content).not.toContain('sectionTitles');
+
+    const crossLang = buildAtsCvOptimizationPrompt(ptBase, {
+      title: 'Senior Backend Engineer',
+      description:
+        'We are looking for a backend engineer experienced with Node.js, TypeScript, and PostgreSQL.',
+    });
+    expect(crossLang[0].content).toContain('Método Google XYZ');
+    expect(crossLang[1].content).toContain('UFX');
+    expect(crossLang[1].content).toContain('sectionTitles');
   });
 });

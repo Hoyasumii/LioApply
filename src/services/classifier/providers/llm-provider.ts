@@ -41,7 +41,7 @@ const PROTOCOL_ADAPTERS: Record<ProviderProtocol, ProtocolAdapter> = {
           temperature: 0.3,
           ...(cfg.provider !== 'openrouter'
             ? { response_format: { type: 'json_object' } }
-            : {}),
+            : { reasoning: { effort: 'none', exclude: true } }),
         },
         cfg.providerLabel,
       );

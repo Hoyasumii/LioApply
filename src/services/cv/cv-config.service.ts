@@ -110,8 +110,26 @@ export class CvConfigService {
         fs.readFileSync(cvPath, 'utf8'),
       );
       if (parsed?.name) {
+        const normalized: BaseCvData = {
+          ...parsed,
+          contact:
+            parsed.contact && typeof parsed.contact === 'object'
+              ? parsed.contact
+              : { email: '', linkedin: '', github: '' },
+          experience: Array.isArray(parsed.experience) ? parsed.experience : [],
+          projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+          education: Array.isArray(parsed.education) ? parsed.education : [],
+          languages: Array.isArray(parsed.languages) ? parsed.languages : [],
+          certifications: Array.isArray(parsed.certifications)
+            ? parsed.certifications
+            : [],
+          technologies:
+            parsed.technologies && typeof parsed.technologies === 'object'
+              ? parsed.technologies
+              : {},
+        };
         this.cachedBaseCvKey = cacheKey;
-        return (this.cachedBaseCv = parsed);
+        return (this.cachedBaseCv = normalized);
       }
     }
 

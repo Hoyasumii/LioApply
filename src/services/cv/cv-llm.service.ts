@@ -177,19 +177,20 @@ export class CvLlmService {
   }
 
   private matchBaseItem<T>(
-    baseList: T[],
+    baseList: T[] | undefined,
     getKey: (item: T) => string | undefined,
     candidateKey: string | undefined,
     index: number,
   ): T | undefined {
+    const list = Array.isArray(baseList) ? baseList : [];
     const normalized = candidateKey?.trim().toLowerCase();
     if (normalized) {
-      const exact = baseList.find(
+      const exact = list.find(
         (item) => getKey(item)?.trim().toLowerCase() === normalized,
       );
       if (exact) return exact;
     }
-    return index < baseList.length ? baseList[index] : undefined;
+    return index < list.length ? list[index] : undefined;
   }
 
   parseTailoredPatchJson(
@@ -200,14 +201,30 @@ export class CvLlmService {
       rawText,
       'A resposta do modelo de IA não contém um objeto JSON válido',
     );
+    const baseExperience = Array.isArray(base.experience)
+      ? base.experience
+      : [];
+    const baseProjects = Array.isArray(base.projects) ? base.projects : [];
+    const baseEducation = Array.isArray(base.education) ? base.education : [];
+    const baseLanguages = Array.isArray(base.languages) ? base.languages : [];
+    const baseCertifications = Array.isArray(base.certifications)
+      ? base.certifications
+      : [];
+    const baseTechnologies =
+      base.technologies && typeof base.technologies === 'object'
+        ? base.technologies
+        : {};
+
     return {
       headline: nonEmpty(p.headline, base.headline),
       summary: nonEmpty(p.summary, base.summary)!,
       experience:
-        Array.isArray(p.experience) && p.experience.length
-          ? p.experience.slice(0, base.experience.length).map((e, i) => {
+        Array.isArray(p.experience) &&
+        p.experience.length &&
+        baseExperience.length
+          ? p.experience.slice(0, baseExperience.length).map((e, i) => {
               const matched = this.matchBaseItem(
-                base.experience,
+                baseExperience,
                 (x) => x.company,
                 e.company,
                 i,
@@ -220,12 +237,12 @@ export class CvLlmService {
                 description: cleanList(e.description, matched?.description),
               };
             })
-          : base.experience,
+          : baseExperience,
       projects:
-        Array.isArray(p.projects) && p.projects.length
-          ? p.projects.slice(0, base.projects.length).map((proj, i) => {
+        Array.isArray(p.projects) && p.projects.length && baseProjects.length
+          ? p.projects.slice(0, baseProjects.length).map((proj, i) => {
               const matched = this.matchBaseItem(
-                base.projects,
+                baseProjects,
                 (x) => x.name,
                 proj.name,
                 i,
@@ -240,12 +257,12 @@ export class CvLlmService {
                 description: cleanList(proj.description, matched?.description),
               };
             })
-          : base.projects,
+          : baseProjects,
       education:
-        Array.isArray(p.education) && p.education.length
-          ? p.education.slice(0, base.education.length).map((ed, i) => {
+        Array.isArray(p.education) && p.education.length && baseEducation.length
+          ? p.education.slice(0, baseEducation.length).map((ed, i) => {
               const matched = this.matchBaseItem(
-                base.education,
+                baseEducation,
                 (x) => x.institution,
                 ed.institution,
                 i,
@@ -257,12 +274,12 @@ export class CvLlmService {
                 dates: preserveTranslatedDate(ed.dates, matched?.dates),
               };
             })
-          : base.education,
+          : baseEducation,
       languages:
-        Array.isArray(p.languages) && p.languages.length
-          ? p.languages.slice(0, base.languages.length).map((lang, i) => {
+        Array.isArray(p.languages) && p.languages.length && baseLanguages.length
+          ? p.languages.slice(0, baseLanguages.length).map((lang, i) => {
               const matched = this.matchBaseItem(
-                base.languages,
+                baseLanguages,
                 (x) => x.language,
                 lang.language,
                 i,
@@ -276,15 +293,15 @@ export class CvLlmService {
                 ),
               };
             })
-          : base.languages,
+          : baseLanguages,
       certifications:
         Array.isArray(p.certifications) && p.certifications.length
-          ? cleanList(p.certifications, base.certifications)
-          : base.certifications,
+          ? cleanList(p.certifications, baseCertifications)
+          : baseCertifications,
       technologies:
         p.technologies && typeof p.technologies === 'object'
-          ? { ...base.technologies, ...p.technologies }
-          : base.technologies,
+          ? { ...baseTechnologies, ...p.technologies }
+          : baseTechnologies,
       techLabels:
         p.techLabels && typeof p.techLabels === 'object'
           ? p.techLabels
