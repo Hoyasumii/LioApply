@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-19
+
+### Fixed
+- **LLM HTTP Timeout & Cloudflare 1010 Mitigation (`src/utils/http.ts`):** Added default `User-Agent` header (`LioApply/1.0`) to `postJson` and increased default `postChatJson` timeout from 30s to 90s (configurable via `LLM_HTTP_TIMEOUT_MS`).
+- **Faster MCP `lioapply_optimize_cv`:** Added `skipAudit` option to `CvOptimizationService.optimizeForJobInput` (and wrapped non-skipped audit in `try/catch`). `lioapply_optimize_cv` now skips the second LLM audit call by default (opt-in via `audit: true`) to avoid MCP client timeouts.
+- **Non-TTY `postinstall` (`scripts/postinstall.js`):** Skips Chromium auto-download when `!process.stdout.isTTY` and avoids leaking download output to `stdout`, preventing `npx -y lioapply mcp` cold-start hangs.
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed

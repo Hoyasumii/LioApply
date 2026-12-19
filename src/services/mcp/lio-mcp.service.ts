@@ -280,6 +280,11 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           description:
             'Optional output path relative to ~/.lioapply/results/ (or current working directory).',
         },
+        audit: {
+          type: 'boolean',
+          description:
+            'Run a second LLM audit call after tailoring (default: false for faster MCP execution).',
+        },
       },
       required: ['title', 'description'],
     },
@@ -547,11 +552,14 @@ export class LioMcpService {
     if (!this.cvService) {
       throw new Error('CvOptimizationService indisponível neste contexto.');
     }
-    const res = await this.cvService.optimizeForJobInput({
-      title: String(input.title || 'Vaga'),
-      company: input.company ? String(input.company) : undefined,
-      description: String(input.description || ''),
-    });
+    const res = await this.cvService.optimizeForJobInput(
+      {
+        title: String(input.title || 'Vaga'),
+        company: input.company ? String(input.company) : undefined,
+        description: String(input.description || ''),
+      },
+      { skipAudit: !input.audit },
+    );
 
     const paths = this.homeService.ensureInitialized();
     const baseDir = path.resolve(paths.resultsDir);
@@ -669,6 +677,7 @@ export class LioMcpService {
           company: optStr(args.company),
           description: str(args.description),
           outputPath: optStr(args.outputPath),
+          audit: optBool(args.audit),
         });
 
       // Shared State & Funnel

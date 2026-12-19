@@ -119,6 +119,7 @@ export interface CvSendOptions {
   sendWhatsapp?: boolean;
   recipientNumber?: string;
   instanceName?: string;
+  skipAudit?: boolean;
 }
 
 export interface JobPageMetadata {

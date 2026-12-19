@@ -15,7 +15,8 @@ function shouldSkipBrowserInstall() {
     isTruthyEnv('CI') ||
     isTruthyEnv('LIOAPPLY_SKIP_BROWSER_DOWNLOAD') ||
     isTruthyEnv('PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD') ||
-    Boolean((process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '').trim())
+    Boolean((process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '').trim()) ||
+    !process.stdout.isTTY
   ) {
     return true;
   }
@@ -31,9 +32,13 @@ function installPlaywrightChromium() {
 
   try {
     const playwrightCli = require.resolve('playwright/cli');
-    const result = spawnSync(process.execPath, [playwrightCli, 'install', 'chromium'], {
-      stdio: 'inherit',
-    });
+    const result = spawnSync(
+      process.execPath,
+      [playwrightCli, 'install', 'chromium'],
+      {
+        stdio: ['ignore', 'pipe', 'inherit'],
+      },
+    );
 
     if (result.status !== 0) {
       console.warn(

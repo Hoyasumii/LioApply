@@ -74,6 +74,7 @@ export interface McpOptimizeCvInput {
   company?: string;
   description: string;
   outputPath?: string;
+  audit?: boolean;
 }
 
 export interface McpOptimizeCvOutput {

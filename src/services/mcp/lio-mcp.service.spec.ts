@@ -322,11 +322,14 @@ describe('LioMcpService', () => {
       description: 'TypeScript + NestJS',
     })) as McpOptimizeCvOutput;
 
-    expect(mockCvService.optimizeForJobInput).toHaveBeenCalledWith({
-      title: 'Dev Node.js',
-      company: 'Acme',
-      description: 'TypeScript + NestJS',
-    });
+    expect(mockCvService.optimizeForJobInput).toHaveBeenCalledWith(
+      {
+        title: 'Dev Node.js',
+        company: 'Acme',
+        description: 'TypeScript + NestJS',
+      },
+      { skipAudit: true },
+    );
     expect(res.fileName).toBe('Curriculo_Acme.pdf');
     expect(fs.existsSync(res.filePath)).toBe(true);
     expect(res.evaluation.atsScore).toBe(91);
