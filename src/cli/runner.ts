@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppModule } from '../app.module';
+import { AgentChatOptions } from '../interfaces/agent/agent.interface';
 import { ParsedCliCommand } from '../interfaces/cli/cli.interface';
 import { JobHistoryRepository } from '../repositories/job-history.repository';
 import { LioAgentService } from '../services/agent/lio-agent.service';
@@ -163,7 +164,10 @@ async function runApplyCommand(
  * Runs `search`, `cv` or `apply` and returns an exit code instead of ending the process,
  * so the interactive shell can reuse it.
  */
-export async function runOneShot(parsed: ParsedCliCommand): Promise<number> {
+export async function runOneShot(
+  parsed: ParsedCliCommand,
+  options?: AgentChatOptions,
+): Promise<number> {
   const logger = new Logger('Bootstrap');
   let app: INestApplicationContext | undefined;
   try {
@@ -177,7 +181,8 @@ export async function runOneShot(parsed: ParsedCliCommand): Promise<number> {
       await runApplyCommand(app, parsed.target, parsed.confirm, logger);
     } else {
       logger.log('🚀 Executando busca agêntica (Stagehand)...');
-      await app.get(TaskService).runAgenticSearch();
+      const approved = await app.get(TaskService).runAgenticSearch(options);
+      logger.log(`✅ Busca concluída: ${approved.length} vaga(s) aprovada(s).`);
     }
     return 0;
   } catch (error) {

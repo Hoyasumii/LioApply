@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CLI Lion Mascot (`src/cli/banner.ts`):** The interactive banner renders the LioApply lion in half-block pixel art (truecolor or 256 colors), with single-color Braille under `NO_COLOR` and stacked/text-only layouts for narrow terminals (#55).
 - **Interactive Shell UI (`src/cli/ui/`, `commands.ts`, `status.ts`):** `@clack/prompts` menus, masked API key input and spinners, Tab completion and arrow-key history for slash commands, and a startup panel with provider/model, config, CV, PostgreSQL, Evolution API and daemon/cron status plus next steps.
 - **WhatsApp QR Code in the Terminal:** `/whatsapp_instance` renders a scannable QR Code instead of printing its raw payload.
+- **Streaming Agent Replies (`agent-llm.service.ts`, `src/utils/sse.ts`):** The CLI chat streams replies from OpenAI-compatible providers and Gemini, rendered incrementally as Markdown with clickable links. The streaming timeout counts inactivity instead of total duration, and a provider that fails mid-reply still falls back.
+- **Agent Progress Events:** `LioAgentService.chat()` and `TaskService.runAgenticSearch()` accept an optional `onEvent` listener; the shell uses it to show each LLM and tool step during chat and `/search`.
 
 ### Fixed
 - **Shell Exit on `/search` and `/cv <target>`:** Both commands ended the interactive shell through `process.exit`; they now return to the prompt, including when PostgreSQL is offline.

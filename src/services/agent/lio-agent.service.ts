@@ -1,6 +1,8 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { LioApplyHomeService } from '../../config/lioapply-home.service';
 import {
+  AgentChatOptions,
+  AgentEventListener,
   AgentMessage,
   AgentRunResult,
   AgentTool,
@@ -65,7 +67,11 @@ export class LioAgentService {
     this.sessions.delete(sessionId);
   }
 
-  async chat(sessionId: string, userMessage: string): Promise<AgentRunResult> {
+  async chat(
+    sessionId: string,
+    userMessage: string,
+    { onEvent }: AgentChatOptions = {},
+  ): Promise<AgentRunResult> {
     const session = this.getOrCreateSession(sessionId);
 
     if (session.pendingHandoff) {
@@ -97,7 +103,7 @@ export class LioAgentService {
             ...resumed,
           }),
         });
-        return this.runLoop(session);
+        return this.runLoop(session, onEvent);
       }
     }
 
@@ -113,7 +119,11 @@ export class LioAgentService {
         const pending = session.pending;
         session.pending = undefined;
         const output = confirmed
-          ? await this.executeToolSafely(pending.toolName, pending.arguments)
+          ? await this.executeToolSafely(
+              pending.toolName,
+              pending.arguments,
+              onEvent,
+            )
           : JSON.stringify({ cancelled: true, reason: 'Cancelado pelo usuário.' });
         session.messages.push({
           role: 'tool',
@@ -121,25 +131,30 @@ export class LioAgentService {
           name: pending.toolName,
           content: output,
         });
-        return this.runLoop(session);
+        return this.runLoop(session, onEvent);
       }
       session.pending = undefined;
     }
 
     session.messages.push({ role: 'user', content: userMessage });
-    return this.runLoop(session);
+    return this.runLoop(session, onEvent);
   }
 
-  private async runLoop(session: AgentSessionState): Promise<AgentRunResult> {
+  private async runLoop(
+    session: AgentSessionState,
+    onEvent?: AgentEventListener,
+  ): Promise<AgentRunResult> {
     const systemPrompt = this.buildSystemPrompt();
     let steps = 0;
 
     while (steps < MAX_AGENT_STEPS) {
       steps += 1;
       const trimmedHistory = session.messages.slice(-MAX_HISTORY_MESSAGES);
+      onEvent?.({ type: 'llm_start' });
       const turn = await this.llm.generateTurn(
         [{ role: 'system', content: systemPrompt }, ...trimmedHistory],
         this.listTools(),
+        onEvent,
       );
 
       if (!turn.toolCalls.length) {
@@ -174,7 +189,11 @@ export class LioAgentService {
           };
         }
 
-        const result = await this.executeToolSafely(tc.name, tc.arguments);
+        const result = await this.executeToolSafely(
+          tc.name,
+          tc.arguments,
+          onEvent,
+        );
         try {
           const parsed = JSON.parse(result) as Record<string, any>;
           if (parsed?.handoffUrl && parsed?.handoffId) {
@@ -215,13 +234,17 @@ export class LioAgentService {
   private async executeToolSafely(
     name: string,
     args: Record<string, any>,
+    onEvent?: AgentEventListener,
   ): Promise<string> {
     const tool = this.tools.get(name);
     if (!tool) return JSON.stringify({ error: `Tool desconhecida: ${name}` });
+    onEvent?.({ type: 'tool_start', name });
     try {
       const res = await tool.execute(args || {});
+      onEvent?.({ type: 'tool_end', name, ok: true });
       return JSON.stringify(res);
     } catch (err) {
+      onEvent?.({ type: 'tool_end', name, ok: false });
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Erro na tool ${name}: ${msg}`);
       return JSON.stringify({ error: msg });

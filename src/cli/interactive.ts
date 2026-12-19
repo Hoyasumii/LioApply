@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import * as QRCode from 'qrcode';
@@ -34,8 +35,11 @@ import {
 } from './infra';
 import { readPackageVersion } from './router';
 import { collectStatus, renderStatus } from './status';
+import { createAgentView, createStepListener } from './ui/agent-view';
 import { createLineReader } from './ui/line-reader';
+import { createProgress } from './ui/progress';
 import { createPrompts } from './ui/prompts';
+import { createShellLogger } from './ui/shell-logger';
 import { paint, sanitizeTerminalText, shouldUseColor } from './ui/text';
 
 const AGENT_PROVIDERS = ['groq', 'gemini', 'openrouter', 'ollama'] as const;
@@ -97,12 +101,14 @@ async function handleUpCommand(ctx: ShellContext): Promise<void> {
   const evolutionUrl = resolveEvolutionUrl(readEnvFile(envPath));
   const result = await ctx.prompts.withSpinner(
     '🐳 Subindo containers PostgreSQL e Evolution API...',
-    async (update) => {
+    async (progress) => {
       const started = await startInfraContainers(composeFile, envPath, (line) =>
-        update(`🐳 ${sanitizeTerminalText(line)}`),
+        progress.update(`🐳 ${line}`),
       );
       if (!started.ok) return started;
-      update('⏳ Aguardando PostgreSQL e Evolution API responderem...');
+      progress.update(
+        '⏳ Aguardando PostgreSQL e Evolution API responderem...',
+      );
       const [postgres, evolution] = await Promise.all([
         waitForPostgresReady(),
         waitForEvolutionReady(evolutionUrl),
@@ -205,7 +211,9 @@ async function handleCvCommand(
 ): Promise<void> {
   if (target) {
     const { runOneShot } = await import('./runner.js');
-    await runOneShot({ command: 'cv', target });
+    await ctx.prompts.withSpinner('📄 Gerando currículo ATS...', () =>
+      runOneShot({ command: 'cv', target }),
+    );
     return;
   }
 
@@ -350,7 +358,12 @@ async function handleSearchCommand(ctx: ShellContext): Promise<void> {
   // The search opens its own Chromium on the same profile directory, which allows one owner only.
   while (ctx.browser && (await ctx.browser.closeSession()).closed);
   const { runOneShot } = await import('./runner.js');
-  await runOneShot({ command: 'search' });
+  await ctx.prompts.withSpinner('🔎 Preparando a busca...', (progress) =>
+    runOneShot(
+      { command: 'search' },
+      { onEvent: createStepListener(progress) },
+    ),
+  );
 }
 
 async function handleLoginCommand(
@@ -364,10 +377,15 @@ async function handleLoginCommand(
 
 async function handleChat(ctx: ShellContext, message: string): Promise<void> {
   const agent = await getAgent(ctx);
-  const res = await ctx.prompts.withSpinner('🦁 Lio está pensando...', () =>
-    agent.chat('cli', message),
-  );
-  print(`\n🤖 Lio: ${sanitizeTerminalText(res.reply)}\n`);
+  await ctx.prompts.withSpinner('🦁 Lio está pensando...', async (progress) => {
+    const view = createAgentView(progress);
+    try {
+      view.finish(await agent.chat('cli', message, { onEvent: view.onEvent }));
+    } catch (err) {
+      view.finish();
+      throw err;
+    }
+  });
 }
 
 async function runFirstRunCheck(ctx: ShellContext): Promise<void> {
@@ -421,12 +439,25 @@ const HANDLERS: Record<
 /** Interactive slash-command onboarding and runtime shell (`lioapply` without args). */
 export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
   const reader = createLineReader({ completer: completeShellCommand });
+  const progress = createProgress();
   const ctx: ShellContext = {
     cwd,
     home: new LioApplyHomeService(),
     reader,
-    prompts: createPrompts(reader),
+    prompts: createPrompts(reader, progress),
   };
+  let busy = false;
+  Logger.overrideLogger(createShellLogger(progress, () => busy));
+
+  // Only reached while a command runs: at the prompt, readline handles Ctrl+C itself.
+  const onInterrupt = () => {
+    progress.pause();
+    print('\nInterrompido.');
+    const exit = () => process.exit(130);
+    setTimeout(exit, 5000).unref();
+    void Promise.resolve(ctx.browser?.onModuleDestroy()).finally(exit);
+  };
+  process.once('SIGINT', onInterrupt);
 
   print(renderCliBanner(readPackageVersion()));
 
@@ -442,6 +473,7 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
 
       const { name, token, arg } = parseShellInput(raw);
       if (name === '/exit') break;
+      busy = true;
       try {
         if (name) {
           await HANDLERS[name](ctx, arg);
@@ -454,10 +486,13 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
         }
       } catch (err) {
         print(`❌ ${errorMessage(err)}`);
+      } finally {
+        busy = false;
       }
     }
     print('Até mais! 👋');
   } finally {
+    process.removeListener('SIGINT', onInterrupt);
     reader.close();
     await ctx.browser?.onModuleDestroy();
   }

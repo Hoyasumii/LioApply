@@ -1,13 +1,18 @@
 import {
   ShellLineReader,
+  ShellProgress,
   ShellPrompts,
 } from '../../interfaces/cli/cli.interface';
+import { createProgress } from './progress';
 
 // @clack/prompts is ESM-only, so it is loaded lazily from this CommonJS build.
 const loadClack = () => import('@clack/prompts');
 
 /** Builds shell prompts: clack widgets on a TTY, plain line-based questions otherwise. */
-export function createPrompts(reader: ShellLineReader): ShellPrompts {
+export function createPrompts(
+  reader: ShellLineReader,
+  progress: ShellProgress = createProgress(),
+): ShellPrompts {
   const write = (text: string) => process.stdout.write(text);
   const askPlain = async (message: string) =>
     (await reader.question(`${message}: `)) ?? '';
@@ -68,17 +73,11 @@ export function createPrompts(reader: ShellLineReader): ShellPrompts {
     },
 
     async withSpinner(label, task) {
-      if (!reader.interactive) {
-        write(`${label}\n`);
-        return task(() => undefined);
-      }
-      const clack = await loadClack();
-      const spinner = clack.spinner();
-      spinner.start(label);
+      progress.update(label);
       try {
-        return await task((message) => spinner.message(message));
+        return await task(progress);
       } finally {
-        spinner.clear();
+        progress.pause();
       }
     },
   };

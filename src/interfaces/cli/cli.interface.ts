@@ -76,7 +76,7 @@ export interface ShellPrompts {
   password(message: string): Promise<string>;
   withSpinner<T>(
     label: string,
-    task: (update: (message: string) => void) => Promise<T>,
+    task: (progress: ShellProgress) => Promise<T>,
   ): Promise<T>;
 }
 
@@ -89,4 +89,21 @@ export interface CliStatusSnapshot {
   postgresUp: boolean;
   evolutionUp: boolean;
   daemon: { running: boolean; cronEnabled: boolean; cron: string };
+}
+
+/** Activity indicator that shares the terminal with regular output. */
+export interface ShellProgress {
+  /** Starts the indicator, or replaces its label. */
+  update(label: string): void;
+  /** Hides the indicator until the next `update`. */
+  pause(): void;
+  /** Writes text without corrupting the indicator line. */
+  write(text: string): void;
+}
+
+export interface MarkdownStream {
+  /** Accepts a chunk and returns whatever is already safe to display. */
+  push(chunk: string): string;
+  /** Renders what is still buffered and resets the stream. */
+  end(): string;
 }

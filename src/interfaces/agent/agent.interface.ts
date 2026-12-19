@@ -33,3 +33,18 @@ export interface AgentRunResult {
     arguments: Record<string, any>;
   };
 }
+
+/** Progress notifications emitted while the agent works; `text_reset` voids text already streamed this turn. */
+export type AgentEvent =
+  | { type: 'llm_start' }
+  | { type: 'text_delta'; text: string }
+  | { type: 'text_reset' }
+  | { type: 'tool_start'; name: string }
+  | { type: 'tool_end'; name: string; ok: boolean };
+
+export type AgentEventListener = (event: AgentEvent) => void;
+
+export interface AgentChatOptions {
+  /** When present, LLM replies are requested in streaming mode. */
+  onEvent?: AgentEventListener;
+}

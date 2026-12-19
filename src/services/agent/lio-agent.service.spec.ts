@@ -149,4 +149,32 @@ describe('LioAgentService', () => {
     expect(mockBrowser.resumeAfterHandoff).toHaveBeenCalledWith('h1', 's1');
     expect(resumed.reply).toContain('Encontrei 3 vagas de React');
   });
+
+  it('reports LLM and tool steps to onEvent', async () => {
+    agent.registerTool({
+      name: 'broken',
+      description: 'fails',
+      parameters: {},
+      execute: () => Promise.reject(new Error('x')),
+    });
+    mockLlm.generateTurn
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          { id: '1', name: 'config_read', arguments: {} },
+          { id: '2', name: 'broken', arguments: {} },
+        ],
+      })
+      .mockResolvedValueOnce({ content: 'ok', toolCalls: [] });
+    const events: unknown[] = [];
+    await agent.chat('cli', 'oi', { onEvent: (e) => events.push(e) });
+    expect(events).toEqual([
+      { type: 'llm_start' },
+      { type: 'tool_start', name: 'config_read' },
+      { type: 'tool_end', name: 'config_read', ok: true },
+      { type: 'tool_start', name: 'broken' },
+      { type: 'tool_end', name: 'broken', ok: false },
+      { type: 'llm_start' },
+    ]);
+  });
 });

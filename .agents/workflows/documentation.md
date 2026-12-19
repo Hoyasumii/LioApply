@@ -53,7 +53,7 @@ src/
   ├── cli/                       # Subcommand router, NestJS runtime executor, interactive shell
   │     ├── commands.ts           # Slash command registry (dispatch, /help and Tab completion)
   │     ├── status.ts             # Startup status panel
-  │     └── ui/                   # Line reader, clack prompts (sole @clack/prompts importer), text sanitizing
+  │     └── ui/                   # Line reader, clack prompts (sole @clack/prompts importer), progress, Markdown, tables
   ├── cli.ts                     # Executable bin entrypoint (`lioapply` -> dist/cli.js)
   ├── main.ts                    # One-shot bootstrap (`node dist/main`)
   └── utils/                     # Pure framework-agnostic helpers
@@ -71,6 +71,7 @@ src/
         ├── jev.ts                 # TypeSafe Jev / System-One Noul rubric & evaluation primitives
         ├── language.ts            # detectJobLanguage (pt/en/es)
         ├── provider-fallback.ts   # AllProvidersExhaustedError & friendly user alert builder
+        ├── sse.ts                 # readSseData (Server-Sent Events parser for LLM streaming)
         ├── text.ts                # collapseSpaces, nonEmpty, cleanList, escapeWhatsappMarkdown
         ├── typst.ts               # escapeTypst, escapeTypstStringLiteral
         └── yaml.ts                # findExistingFile, parseYamlObject, loadYamlFromFile

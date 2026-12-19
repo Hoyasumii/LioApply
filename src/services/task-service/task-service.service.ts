@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { JobConfigService } from '../../config/job-config.service';
 import { LioApplyHomeService } from '../../config/lioapply-home.service';
+import { AgentChatOptions } from '../../interfaces/agent/agent.interface';
 import { UserProfileCriteria } from '../../interfaces/classifier/system-one.interface';
 import { PipelineExecutionMetrics } from '../../interfaces/health/health.interface';
 import { ApprovedJobDto } from '../../interfaces/job-digest/job-digest.interface';
@@ -108,7 +109,9 @@ export class TaskService {
     return this.runAgenticSearch();
   }
 
-  async runAgenticSearch(): Promise<ApprovedJobDto[]> {
+  async runAgenticSearch(
+    options?: AgentChatOptions,
+  ): Promise<ApprovedJobDto[]> {
     if (!this.agent) {
       this.logger.warn('LioAgentService não injetado.');
       return [];
@@ -153,7 +156,11 @@ export class TaskService {
         '[{"title":"...","company":"...","url":"https://...","location":"...","description":"..."}]',
       ].join('\n');
 
-      const discovery = await this.agent.chat('cron-search', prompt);
+      const discovery = await this.agent.chat(
+        'cron-search',
+        prompt,
+        options,
+      );
       scrapingDurationMs = Date.now() - scrapeStartedAt;
       const rawCandidates = this.extractCandidatesFromReply(discovery.reply);
       rawCount = rawCandidates.length;
