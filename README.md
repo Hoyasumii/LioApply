@@ -4,20 +4,21 @@
 
 # 🦁 LioApply
 
-**LioApply** é uma plataforma **100% Open-Source e gratuita** desenvolvida em **NestJS** para automatizar a busca de vagas de engenharia de software, filtragem semântica inteligente (**System-One Multi-Provider Classifier**) e **geração sob demanda de currículos otimizados para ATS em PDF (via Typst)** diretamente no seu **WhatsApp**.
+**LioApply** é um **agente autônomo de carreira 100% Open-Source** desenvolvido em **NestJS + TypeScript**, acessível via **CLI interativa** e **WhatsApp**, com **navegador próprio (Stagehand)** para busca agêntica de vagas, **Safe Login local**, **otimização de currículos ATS em PDF (via Typst)** e **acompanhamento de candidaturas (`/board`)**.
 
 ---
 
 ## ✨ Principais Funcionalidades
 
-- **🔍 Scraping Multi-Plataforma Automatizado:** Coleta vagas em portais como **LinkedIn**, **Glassdoor** e **Remotar** via Playwright Stealth e Apify, totalmente configurável via YAML (`jobs.config.yaml`).
-- **🧹 Deduplicação Inteligente (Título + Empresa):** Normaliza títulos e nomes de empresas para nunca enviar a mesma vaga duas vezes, mesmo quando republicada com links diferentes.
-- **🧠 Classificador Semântico System-One Multi-Provider (em Lote):**
-  - Avalia vagas inéditas em lote usando julgamentos probabilísticos tipados (`noul`: `matches_profile` e `is_actual_job_offer`) com **compressão de rubricas** (~80% de economia de tokens).
-  - **Liberdade de Escolha (`CLASSIFIER_PROVIDER`):** Funciona 100% grátis com **OpenRouter** (`openrouter/free`), **Groq** (`openai/gpt-oss-120b`), **Google Gemini** (`gemini-2.5-flash-lite`), **Ollama** local ou **TypeSafe Jev**.
-- **📄 Otimização de Currículo ATS Sob Demanda (`/cv` + Typst PDF):**
-  - Cada vaga aprovada no resumo do WhatsApp recebe um código `[#ID]`.
-  - Basta responder **`/cv 42`** (ou `/cv <link_ou_descrição_da_vaga>`) no WhatsApp para o LioApply reescrever seu currículo base (`cv.base.yaml`) focado nas palavras-chave daquela vaga, compilar um PDF impecável em milissegundos via **Typst** e enviar o documento pronto no seu WhatsApp!
+- **🤖 Agente Configurável (CLI + WhatsApp):** Converse em linguagem natural no terminal (`lioapply`) ou no WhatsApp (`/webhook/evolution`). O próprio agente conduz o onboarding, pergunta seu perfil, estrutura seu currículo e atualiza suas configurações (`~/.lioapply/config.yaml` e `~/.lioapply/cv.yaml`) sob demanda.
+- **🌐 Navegador Agêntico (Stagehand) & Safe Login Local:**
+  - Busca vagas de forma agêntica em fontes padrão (**LinkedIn**, **LinkedIn Posts**, **Glassdoor**, **Remotar**, **Nerdin**, **Google Dorks**) e em qualquer site/agregador que você adicionar.
+  - **Safe Login (`/login`):** Abre o Chromium visível com perfil persistente em `~/.lioapply/browser-profile/` para login manual seguro — suas credenciais nunca saem da sua máquina.
+  - Anti-SSRF e detecção segura de CAPTCHA/2FA/login bloqueado (sem tentativa de bypass).
+- **🧠 Classificação Semântica Multi-Provider:** Suporte a **Groq**, **Google Gemini**, **OpenRouter**, **Ollama** local e **TypeSafe Jev** com fallback automático entre providers.
+- **📄 Otimização de Currículo ATS Sob Demanda (`/cv` + Typst PDF):** Gera PDFs otimizados para ATS em milissegundos a partir do seu currículo base (`~/.lioapply/cv.yaml` / `cv.base.yaml`) e entrega no terminal ou direto no WhatsApp.
+- **📊 Funil de Candidaturas (`/board` + IMAP Sync):** Acompanhe vagas salvas, aplicadas e entrevistas via dashboard web (`GET /board`), comandos no WhatsApp (`/applied`, `/skip`, `/status`) e sincronização read-only de e-mail IMAP.
+- **🔌 Servidor MCP Dedicado:** O servidor Model Context Protocol oficial (`@lioapply/mcp`) é mantido no repositório dedicado [`LioApply/mcp`](https://github.com/LioApply/mcp) e acionável via `lioapply mcp` (`npx -y @lioapply/mcp`).
 
 ---
 
@@ -25,22 +26,27 @@
 
 ```mermaid
 flowchart TD
-    subgraph Pipeline["1. Busca & Classificação de Vagas (Cron / One-Shot)"]
-        A["Cron / CLI (--run-now)"] --> B["TaskService"]
-        B --> C["Playwright & Apify Scrapers<br/>(LinkedIn, Glassdoor, Remotar)"]
-        C --> D["Deduplicação Título + Empresa<br/>(JobDeduplicationService + PostgreSQL)"]
-        D --> E["System-One Batch Classifier<br/>(OpenRouter / Groq / Gemini / Ollama / Jev)"]
-        E -->|"Aprovadas (score >= 50%)"| F["JobDigestFormatter<br/>(Gera Resumo com Tags [#ID])"]
-        F --> G["Evolution API -> WhatsApp Digest"]
+    subgraph Channels["Canais de Interação"]
+        CLI["CLI Interativa (lioapply)"]
+        WA["WhatsApp (Evolution API /webhook/evolution)"]
+        CRON["Pipeline One-Shot (lioapply search)"]
     end
 
-    subgraph CV["2. Currículo ATS Sob Demanda (/cv)"]
-        H["Usuário envia '/cv 42' no WhatsApp<br/>ou roda 'pnpm cv 42'"] --> I["CvOptimizationService"]
-        I --> J["CvLlmService (OpenRouter)<br/>Reescreve Summary, Bullets e Skills"]
-        J --> K["Auditoria de Credibilidade & Score ATS"]
-        K --> L["TypstCompilerService<br/>Compila PDF em ~50ms"]
-        L --> M["Evolution API -> Envia PDF no WhatsApp"]
+    subgraph Agent["Core do Agente (LioAgentService)"]
+        LLM["AgentLlmService<br/>(Groq / Gemini / OpenRouter / Ollama)"]
+        HOME["LioApplyHomeService<br/>(~/.lioapply/config.yaml & cv.yaml)"]
+        BROWSER["StagehandBrowserService<br/>(Stagehand v4 + Safe Login Local)"]
+        CV["CvOptimizationService<br/>(LLM ATS + Typst PDF)"]
+        TRACK["ApplicationTrackingService<br/>(PostgreSQL / ~/.lioapply/applications.json)"]
     end
+
+    CLI --> LLM
+    WA --> LLM
+    CRON --> TRACK
+    LLM --> HOME
+    LLM --> BROWSER
+    LLM --> CV
+    LLM --> TRACK
 ```
 
 ---
@@ -48,29 +54,31 @@ flowchart TD
 ## 📂 Estrutura do Projeto
 
 ```text
-├── .github/workflows/          # Pipeline CI/CD (Build, Testes e Deploy via SSH)
-├── jobs.config.yaml            # Configuração declarativa de buscas, perfil e classificador
+├── .github/workflows/          # CI/CD (Build, Testes, Deploy SSH e Publish npm)
+├── docker-compose.yml          # PostgreSQL, Evolution API e PgAdmin
+├── jobs.config.example.yaml    # Template legado de configuração de buscas
 ├── cv.base.example.yaml        # Template de currículo base em YAML para otimização ATS
-├── src/
-│   ├── config/
-│   │   ├── job-config.service.ts # Carregador de configuração YAML / ENV
-│   │   └── providers.ts          # Seletores e URLs dos portais (LinkedIn, Glassdoor, Remotar)
-│   ├── controllers/
-│   │   └── whatsapp-webhook.controller.ts # Webhook da Evolution API para comandos '/cv'
-│   ├── database/
-│   │   └── schema.ts             # Tabelas Drizzle ORM (sent_jobs)
-│   ├── repositories/
-│   │   └── job-history.repository.ts # Persistência e consulta de vagas no PostgreSQL
-│   ├── services/
-│   │   ├── cv/                   # Motor de otimização ATS (Multi-provider LLM + Typst PDF)
-│   │   ├── classifier/           # ClassifierService + providers/ (Groq, Gemini, OpenRouter, Ollama, Jev)
-│   │   ├── task-service/         # Orquestrador do pipeline e formatador de Digest
-│   │   └── whatsapp-service/     # Integração com a Evolution API (texto e documentos PDF)
-│   ├── utils/
-│   │   ├── deduplication.ts      # Normalização e deduplicação por título + empresa
-│   │   └── jev.ts                # Primitivas System-One ('noul', avaliação individual e em lote)
-│   └── main.ts                   # Entrypoint CLI (--run-now, --listen, --cv)
-└── docker-compose.yml            # PostgreSQL, Evolution API e PgAdmin
+├── scripts/postinstall.js      # Setup automático do Chromium (Playwright) em instalações globais
+└── src/
+    ├── cli/                    # Router, runner e shell interativa (interactive.ts, env-setup.ts, infra.ts, banner.ts)
+    ├── config/
+    │   ├── lioapply-home.service.ts # Gerenciador unificado de ~/.lioapply/ (config.yaml, cv.yaml, browser-profile/)
+    │   └── job-config.service.ts    # Carregador legado YAML/ENV para o pipeline one-shot
+    ├── controllers/
+    │   └── applications.controller.ts # CRUD de candidaturas e sync IMAP
+    ├── database/schema.ts      # Tabelas Drizzle ORM (sent_jobs, job_applications)
+    ├── repositories/           # Repositórios PostgreSQL + fallback JSON local
+    ├── services/
+    │   ├── agent/              # LioAgentService e AgentLlmService (tool calling multi-provider)
+    │   ├── browser/            # StagehandBrowserService (Stagehand v4 + Safe Login)
+    │   ├── cv/                 # Otimização ATS (Multi-provider LLM + Typst PDF)
+    │   ├── classifier/         # ClassifierService + providers (Groq, Gemini, OpenRouter, Ollama, Jev)
+    │   ├── applications/       # Tracking de candidaturas, /board e IMAP sync
+    │   ├── apply/              # AutoApply supervisionado (dry-run + confirmação)
+    │   ├── task-service/       # Orquestrador do pipeline one-shot e Digest
+    │   └── whatsapp-service/   # Evolution API + roteamento de comandos e agente
+    ├── cli.ts                  # Binário executável (`lioapply`)
+    └── main.ts                 # Bootstrap NestJS (`--run-now`, `--listen`)
 ```
 
 ---
@@ -79,8 +87,8 @@ flowchart TD
 
 ### Pré-requisitos
 - **Node.js 22+**
-- **Docker & Docker Compose** (para PostgreSQL e Evolution API — o CLI oferece subir automaticamente na primeira execução)
-- **Typst CLI** (para compilação de currículos em PDF):
+- **Docker & Docker Compose** *(opcional — necessário apenas para PostgreSQL e Evolution API / WhatsApp)*
+- **Typst CLI** *(para compilação de currículos em PDF)*:
   ```bash
   curl -fsSL https://typst.community/typst-install/install.sh | sh
   ```
@@ -92,12 +100,14 @@ npm i -g lioapply
 lioapply
 ```
 
-Ao executar `lioapply` sem argumentos, o onboarding interativo verifica seu ambiente, oferece subir os containers (`postgres` + `evolution-api`) e disponibiliza os slash commands:
-- `/provider` — Seleciona e configura o provedor de IA (`groq`, `gemini`, `openrouter`, `ollama`, `jev`)
-- `/cv` — Cria e abre `cv.base.yaml` para edição (ou `/cv <id|url>` para gerar o PDF)
+Ao executar `lioapply` sem argumentos, a CLI interativa prepara o ambiente (`~/.lioapply/`), oferece subir os containers opcionais e libera tanto **conversa em linguagem natural com o Lio** quanto os slash commands:
+- `/provider` — Seleciona e configura o provedor de IA (`groq`, `gemini`, `openrouter`, `ollama`)
+- `/login [url]` — Abre o navegador local visível para **Safe Login** (ex.: LinkedIn) salvando cookies apenas na sua máquina
+- `/cv` — Cria/edita seu currículo base (ou `/cv <id|url|texto>` para gerar PDF ATS)
 - `/whatsapp_instance` — Verifica e conecta sua instância do WhatsApp na Evolution API
 - `/up` — Sobe os containers Docker (`postgres` + `evolution-api`)
-- `/search` — Executa o pipeline de busca e classificação de vagas
+- `/search` — Executa o pipeline one-shot de busca e classificação de vagas
+- **Texto livre** — Converse direto com o agente (ex.: *"Quero vagas de Backend Node.js remoto"*, *"Busque vagas de React"*, *"Desativa o Glassdoor das minhas fontes"*)
 
 ### Opção B — Clonar o Repositório (Desenvolvimento)
 
@@ -105,140 +115,60 @@ Ao executar `lioapply` sem argumentos, o onboarding interativo verifica seu ambi
 git clone https://github.com/LioApply/LioApply.git
 cd LioApply
 pnpm install
+pnpm run build
 ```
 
-### 2. Configurar seu Currículo Base e Preferências de Vagas
+#### Estrutura em `~/.lioapply/`
+O Lio centraliza sua configuração pessoal em `~/.lioapply/` (ou no caminho definido por `LIOAPPLY_HOME`):
+- `config.yaml` — Provider de IA, perfil alvo, fontes ativas (`linkedin`, `linkedin-posts`, `glassdoor`, `remotar`, `nerdin`, `google-dork`), modelo do Stagehand (`browser.model`) e agendamento.
+- `cv.yaml` — Currículo base estruturado (migrado automaticamente de `cv.base.yaml` se existir no diretório atual).
+- `browser-profile/` — Perfil local persistente do Chromium para o Safe Login.
+- `applications.json` — Persistência local de candidaturas quando não há PostgreSQL configurado.
 
-1. Crie seu arquivo `cv.base.yaml` a partir do exemplo (o `cv.base.yaml` fica no `.gitignore` para proteger seus dados pessoais):
-   ```bash
-   cp cv.base.example.yaml cv.base.yaml
-   ```
-2. Edite o arquivo `jobs.config.yaml` com os cargos (`queries`), localidades (`locations`) e tecnologias do seu perfil (`profile`).
-
-### 3. Configurar o `.env`
-
-Copie o `.env.example` para `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Preencha suas variáveis no `.env`:
+#### Configurar o `.env` (Secrets)
+Copie `.env.example` para `.env` e informe as chaves que desejar usar:
 
 ```env
-# Banco de Dados PostgreSQL
-DATABASE_CONNECTION_URI=postgresql://postgres:PASSWORD@localhost:5432/postgres?schema=public
+# Provedores de IA (pelo menos 1)
+GROQ_API_KEY=gsk_...
+# GEMINI_API_KEY=AIza...
+# OPEN_ROUTER_API_KEY=sk-or-v1-...
 
-# Evolution API (WhatsApp)
+# Opcionais (para modo WhatsApp / PostgreSQL)
+DATABASE_CONNECTION_URI=postgresql://postgres:PASSWORD@localhost:5432/postgres?schema=public
 EVOLUTION_API_URL=http://localhost:8080
-apiKey=sua-chave-evolution
+AUTHENTICATION_API_KEY=sua-chave-evolution
 INSTANCE_NAME=lioapply
 WHATSAPP_NUMBER=5511999999999
-
-# Classificador Semântico System-One & Otimização de Currículo (100% Gratuito)
-# Opções de CLASSIFIER_PROVIDER: auto | openrouter | groq | gemini | ollama | jev
-CLASSIFIER_PROVIDER=auto
-OPEN_ROUTER_API_KEY=sk-or-v1-...
-# GROQ_API_KEY=gsk_...
-# GEMINI_API_KEY=AIza...
-# JEV_API_KEY=...
 ```
 
-> [!TIP]
-> Deixando `CLASSIFIER_PROVIDER=auto`, o LioApply usa automaticamente a chave gratuita que você tiver configurada (`GROQ_API_KEY`, `GEMINI_API_KEY`, `OPEN_ROUTER_API_KEY` ou `JEV_API_KEY`) tanto para classificar vagas em lote quanto para gerar currículos sob demanda.
-
-### 4. Subir Serviços Auxiliares e Executar
-
-1. Suba o PostgreSQL e a Evolution API via Docker:
-   ```bash
-   docker compose up -d postgres evolution-api
-   ```
-2. Compile o projeto:
-   ```bash
-   pnpm run build
-   ```
-3. **Comandos disponíveis:**
-   - **Executar busca e filtragem de vagas agora (One-Shot):**
-     ```bash
-     node dist/main.js --run-now
-     ```
-   - **Iniciar o servidor de escuta para comandos `/cv` do WhatsApp:**
-     ```bash
-     pnpm run listen
-     ```
-   - **Gerar um currículo otimizado via terminal (por ID da vaga, link ou texto):**
-     ```bash
-     pnpm run cv 42
-     ```
-   - **Iniciar o Servidor MCP oficial (`@lioapply/mcp` via stdio para Claude / Cursor / Antigravity):**
-     ```bash
-     pnpm run mcp
-     ```
-
----
-
-## 📦 Uso como SDK / Pacotes Injetáveis (`@lioapply/*`)
-
-Você também pode importar os pacotes modulares diretamente em código TypeScript ou no seu próprio módulo NestJS:
-
-```typescript
-import { createLioApply } from '@lioapply/core';
-import { linkedin, glassdoor, remotar } from '@lioapply/providers';
-import { typstCvEngine } from '@lioapply/cv';
-
-const lio = createLioApply({
-  // 1. Injete apenas os providers que desejar
-  providers: [linkedin(), glassdoor(), remotar()],
-
-  // 2. Escolha o classificador (ou 'none' para classificar fora, ex: via MCP)
-  classifier: {
-    provider: 'auto', // 'openrouter' | 'groq' | 'gemini' | 'ollama' | 'jev' | 'none'
-    apiKey: process.env.OPEN_ROUTER_API_KEY,
-  },
-
-  // 3. Caminho do jobs.config.yaml ou objeto de perfil inline
-  profile: './jobs.config.yaml',
-
-  // 4. Plugin opcional de otimização de currículo via Typst
-  cv: typstCvEngine({
-    baseCv: './cv.base.yaml',
-    apiKey: process.env.OPEN_ROUTER_API_KEY,
-  }),
-});
-
-// 1. Buscar, deduplicar e classificar vagas em lote
-const { approvedJobs, digestText } = await lio.searchAndClassify();
-
-// 2. Gerar currículo em PDF via Typst sob demanda
-const { pdfBuffer, fileName, evaluation } = await lio.optimizeCv(approvedJobs[0]);
-```
-
-### Injeção de Dependência no NestJS (`LioApplyCoreModule`)
-
-Todos os classificadores de IA são `@Injectable()` e podem ser injetados diretamente no seu módulo NestJS via `LioApplyCoreModule.register(...)`:
-
-- **`ClassifierService`**: lê `jobs.config.yaml` / `.env` e roteia para o provider escolhido.
-- **Um service por provider**: `GroqService`, `GeminiService`, `OpenRouterService`, `OllamaService`, `JevService` (cada um só declara URL/modelo/chaves padrão).
+#### Comandos de Execução
+- **CLI interativa / Agente:** `node dist/cli.js` (ou `lioapply`)
+- **Busca one-shot:** `pnpm run search`
+- **Listener WhatsApp + Dashboard `/board`:** `pnpm run listen`
+- **Gerar CV ATS:** `pnpm run cv <id|url|descrição>`
+- **Servidor MCP (`LioApply/mcp`):** `pnpm run mcp` (delega para `npx -y @lioapply/mcp`)
 
 ---
 
 ## 🌐 API HTTP do LioApply (`pnpm run listen`)
 
-Ao iniciar o listener (`node dist/main.js --listen`), a aplicação expõe os seguintes endpoints REST:
+Ao iniciar o listener (`pnpm run listen`), a aplicação expõe:
 
 | Método | Rota | Descrição |
 | :--- | :--- | :--- |
-| `GET` | `/` | Health check da aplicação. |
-| `POST` | `/instance/create` | Cria uma nova instância na Evolution API (`CreateInstanceDto`). |
-| `GET` | `/instance/connect/:instanceName` | Obtém o status/QR Code de conexão da instância no WhatsApp. |
-| `POST` | `/message/sendText/:instanceName` | Envia uma mensagem de texto via Evolution API (`SendMessageDTO`). |
-| `POST` | `/webhook/evolution` | Webhook da Evolution API para comandos `/cv <id>` ou `/cv <link_ou_texto>`, gerando o PDF via Typst e respondendo no WhatsApp. |
+| `GET` | `/` | Status básico da aplicação. |
+| `GET` | `/health` | Readiness check com latência do PostgreSQL e métricas da última execução. |
+| `GET` | `/board` | Dashboard web (Kanban + Tabela) para acompanhar candidaturas. |
+| `GET/POST/PATCH/DELETE` | `/applications` | CRUD de candidaturas acompanhadas (`POST /applications/sync-email` para IMAP sync). |
+| `POST` | `/instance/create` | Cria instância na Evolution API. |
+| `GET` | `/instance/connect/:instanceName` | Obtém status/QR Code da instância no WhatsApp. |
+| `POST` | `/message/sendText/:instanceName` | Envia mensagem de texto via Evolution API. |
+| `POST` | `/webhook/evolution` | Webhook do WhatsApp: processa comandos (`/cv`, `/applied`, `/skip`, `/apply`, `/status`, `/help`) e roteia mensagens em linguagem natural para o `LioAgentService`. |
 
 ---
 
 ## 🧪 Testes Automatizados
-
-Para rodar toda a suíte de testes unitários e de integração (incluindo o classificador System-One Multi-Provider e o compilador Typst):
 
 ```bash
 pnpm test
@@ -248,4 +178,4 @@ pnpm test
 
 ## 📄 Licença
 
-Distribuído sob a licença MIT. Veja `LICENSE` para mais informações.
+Distribuído sob a licença **AGPL-3.0-only**. Veja [LICENSE](./LICENSE) para mais informações.
