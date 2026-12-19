@@ -124,9 +124,30 @@ describe('TaskService', () => {
       }),
     );
     expect(mockHistoryRepository.save).toHaveBeenCalledTimes(1);
+    expect(mockHistoryRepository.save).toHaveBeenCalledWith([
+      expect.objectContaining({ score: 90 }),
+    ]);
     expect(approved).toHaveLength(1);
     expect(approved[0].id).toBe(42);
     expect(mockBotService.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not persist the placeholder score when there is no classifier', async () => {
+    const save = jest.fn().mockResolvedValue([]);
+    const withoutClassifier = new TaskService(
+      mockBotService as unknown as WhatsappService,
+      {
+        getRecentJobs: jest.fn().mockResolvedValue([]),
+        save,
+      } as unknown as JobHistoryRepository,
+      new JobDigestFormatter(),
+      mockAgent as unknown as LioAgentService,
+    );
+    const approved = await withoutClassifier.runAgenticSearch();
+    expect(approved[0].score).toBe(100);
+    expect(save).toHaveBeenCalledWith([
+      expect.not.objectContaining({ score: expect.anything() as unknown }),
+    ]);
   });
 
   it('sends a friendly WhatsApp alert when all classifier providers are exhausted', async () => {

@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { sentJobs } from '../database/schema';
@@ -18,6 +18,7 @@ const SUMMARY_FIELDS = {
   url: sentJobs.url,
   title: sentJobs.nome_vaga,
   company: sentJobs.company,
+  score: sentJobs.score,
   sent_at: sentJobs.sent_at,
 };
 const FULL_FIELDS = { ...SUMMARY_FIELDS, description: sentJobs.description };
@@ -29,6 +30,7 @@ const SCHEMA_DDL = `
   ALTER TABLE sent_jobs ADD COLUMN IF NOT EXISTS nome_vaga TEXT;
   ALTER TABLE sent_jobs ADD COLUMN IF NOT EXISTS company TEXT;
   ALTER TABLE sent_jobs ADD COLUMN IF NOT EXISTS description TEXT;
+  ALTER TABLE sent_jobs ADD COLUMN IF NOT EXISTS score INTEGER;
   ALTER TABLE sent_jobs DROP CONSTRAINT IF EXISTS sent_jobs_nome_vaga_key;
   CREATE INDEX IF NOT EXISTS idx_sent_jobs_url ON sent_jobs (url);
   CREATE INDEX IF NOT EXISTS idx_sent_jobs_nome_vaga ON sent_jobs (nome_vaga);
@@ -146,6 +148,34 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  /** Fit scores of jobs matching any id or URL. Empty without PostgreSQL. */
+  async getFitScores(criteria: {
+    ids: number[];
+    urls: string[];
+  }): Promise<Array<{ id: number; url: string; score: number }>> {
+    const { ids, urls } = criteria;
+    if (!this.db || (!ids.length && !urls.length)) return [];
+    return this.safeQuery('Erro ao buscar scores de fit:', [], async () => {
+      const rows = await this.db
+        .select({
+          id: sentJobs.id,
+          url: sentJobs.url,
+          score: sentJobs.score,
+        })
+        .from(sentJobs)
+        .where(
+          and(
+            isNotNull(sentJobs.score),
+            or(
+              ids.length ? inArray(sentJobs.id, ids) : undefined,
+              urls.length ? inArray(sentJobs.url, urls) : undefined,
+            ),
+          ),
+        );
+      return rows.map((r) => ({ ...r, score: r.score ?? 0 }));
+    });
+  }
+
   async save(jobs: JobToPersist[]): Promise<StoredJobRecord[]> {
     if (jobs.length === 0) return [];
     const db = this.ensureDb();
@@ -162,6 +192,7 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
         nome_vaga: j.title,
         company: j.company || '',
         description: j.description || '',
+        score: j.score === undefined ? null : Math.round(j.score),
       }));
       const inserted = await db
         .insert(sentJobs)
@@ -172,6 +203,7 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
             nome_vaga: sql`EXCLUDED.nome_vaga`,
             company: sql`CASE WHEN EXCLUDED.company <> '' THEN EXCLUDED.company ELSE sent_jobs.company END`,
             description: sql`CASE WHEN EXCLUDED.description <> '' THEN EXCLUDED.description ELSE sent_jobs.description END`,
+            score: sql`COALESCE(EXCLUDED.score, sent_jobs.score)`,
           },
         })
         .returning(FULL_FIELDS);
@@ -254,6 +286,7 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
       company: string | null;
       sent_at: Date | null;
       description?: string | null;
+      score: number | null;
     },
     includeDescription = false,
   ): StoredJobRecord {
@@ -263,6 +296,7 @@ export class JobHistoryRepository implements OnModuleInit, OnModuleDestroy {
       title: row.title || '',
       company: row.company || '',
       ...(includeDescription ? { description: row.description || '' } : {}),
+      ...(row.score === null ? {} : { score: row.score }),
       sent_at: row.sent_at || undefined,
     };
   }

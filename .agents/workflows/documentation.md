@@ -53,6 +53,7 @@ src/
   ├── cli/                       # Subcommand router, NestJS runtime executor, interactive shell
   │     ├── commands.ts           # Slash command registry (dispatch, /help and Tab completion)
   │     ├── status.ts             # Startup status panel
+  │     ├── board.ts              # /board and /jobs tables
   │     └── ui/                   # Line reader, clack prompts (sole @clack/prompts importer), progress, Markdown, tables
   ├── cli.ts                     # Executable bin entrypoint (`lioapply` -> dist/cli.js)
   ├── main.ts                    # One-shot bootstrap (`node dist/main`)

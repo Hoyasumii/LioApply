@@ -107,6 +107,8 @@ Ao executar `lioapply` sem argumentos, a CLI interativa prepara o ambiente (`~/.
 - `/whatsapp_instance` — Verifica e conecta sua instância do WhatsApp na Evolution API, com QR Code no terminal
 - `/up` — Sobe os containers Docker (`postgres` + `evolution-api`)
 - `/search` — Executa o pipeline one-shot de busca e classificação de vagas
+- `/board [estágio]` (ou `/status`) — Mostra o funil e suas candidaturas com score de fit
+- `/jobs` — Lista as últimas vagas encontradas (requer PostgreSQL)
 - **Texto livre** — Converse direto com o agente (ex.: *"Quero vagas de Backend Node.js remoto"*, *"Busque vagas de React"*, *"Desativa o Glassdoor das minhas fontes"*)
 
 Use `Tab` para completar comandos e `↑`/`↓` para navegar no histórico. A CLI respeita `NO_COLOR` e funciona com entrada via pipe.

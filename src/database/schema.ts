@@ -17,6 +17,7 @@ export const sentJobs = pgTable(
     nome_vaga: text('nome_vaga'),
     company: text('company'),
     description: text('description'),
+    score: integer('score'),
     sent_at: timestamp('sent_at', { withTimezone: true }).defaultNow(),
   },
   (table) => [

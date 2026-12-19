@@ -156,11 +156,7 @@ export class TaskService {
         '[{"title":"...","company":"...","url":"https://...","location":"...","description":"..."}]',
       ].join('\n');
 
-      const discovery = await this.agent.chat(
-        'cron-search',
-        prompt,
-        options,
-      );
+      const discovery = await this.agent.chat('cron-search', prompt, options);
       scrapingDurationMs = Date.now() - scrapeStartedAt;
       const rawCandidates = this.extractCandidatesFromReply(discovery.reply);
       rawCount = rawCandidates.length;
@@ -182,6 +178,8 @@ export class TaskService {
       uniqueCount = uniqueCandidates.length;
 
       const approvedJobs: ApprovedJobDto[] = [];
+      // Without a classifier the digest shows a placeholder score, which must not be persisted.
+      const hasRealScores = Boolean(this.classifierService);
       let classifierExhaustedMessage: string | undefined;
 
       if (uniqueCandidates.length > 0 && this.classifierService) {
@@ -271,6 +269,7 @@ export class TaskService {
             title: job.title || 'Desenvolvedor',
             company: job.company,
             description: job.previewText,
+            ...(hasRealScores ? { score: job.score } : {}),
           })),
         )) || [];
       savedCount = savedRecords.length;

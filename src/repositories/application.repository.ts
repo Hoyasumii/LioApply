@@ -67,7 +67,10 @@ export class ApplicationRepository implements OnModuleInit, OnModuleDestroy {
     return (
       this.customStorageFile ||
       process.env.LIOAPPLY_APPLICATIONS_FILE ||
-      path.join(os.homedir(), '.lioapply', 'applications.json')
+      path.join(
+        process.env.LIOAPPLY_HOME || path.join(os.homedir(), '.lioapply'),
+        'applications.json',
+      )
     );
   }
 

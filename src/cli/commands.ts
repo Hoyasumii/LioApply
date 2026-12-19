@@ -64,6 +64,22 @@ export const SHELL_COMMANDS: ShellCommandDefinition[] = [
     ],
   },
   {
+    name: '/board',
+    aliases: ['/status'],
+    usages: [
+      {
+        usage: '/board [estágio]',
+        description: 'Ver candidaturas, funil e score de fit',
+      },
+    ],
+  },
+  {
+    name: '/jobs',
+    usages: [
+      { usage: '/jobs', description: 'Ver as últimas vagas encontradas' },
+    ],
+  },
+  {
     name: '/help',
     aliases: ['help'],
     usages: [{ usage: '/help', description: 'Mostrar esta lista de comandos' }],

@@ -13,12 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **WhatsApp QR Code in the Terminal:** `/whatsapp_instance` renders a scannable QR Code instead of printing its raw payload.
 - **Streaming Agent Replies (`agent-llm.service.ts`, `src/utils/sse.ts`):** The CLI chat streams replies from OpenAI-compatible providers and Gemini, rendered incrementally as Markdown with clickable links. The streaming timeout counts inactivity instead of total duration, and a provider that fails mid-reply still falls back.
 - **Agent Progress Events:** `LioAgentService.chat()` and `TaskService.runAgenticSearch()` accept an optional `onEvent` listener; the shell uses it to show each LLM and tool step during chat and `/search`.
+- **Terminal Board (`/board [stage]`, alias `/status`, and `/jobs`):** Tables for tracked applications and recently found jobs, colored by funnel stage and fit score and sized to the terminal.
+- **Persisted Fit Score:** `sent_jobs` gains a nullable `score` column (added automatically on startup). `ApplicationTrackingService.listApplications()`, and therefore `GET /applications` and the MCP tool, returns `fitScore` when the job is in history.
 
 ### Fixed
 - **Shell Exit on `/search` and `/cv <target>`:** Both commands ended the interactive shell through `process.exit`; they now return to the prompt, including when PostgreSQL is offline.
 - **`/cv` Editing an Ignored File:** `/cv` now edits `~/.lioapply/cv.yaml` (or `CV_BASE_PATH`), the file the agent reads, instead of `cv.base.yaml` in the current directory.
 - **Provider Status and Model Mismatch:** The panel shows the provider the agent uses (`~/.lioapply/config.yaml`), and `/provider` no longer keeps the previous provider's model.
 - **Piped Input:** `lioapply interactive` no longer drops piped lines and exits cleanly on EOF.
+- **Split Application Storage:** Applications tracked from the CLI chat went to `applications.json` even with PostgreSQL online; the shell now uses the same storage as the daemon. The default JSON path also honors `LIOAPPLY_HOME`.
 
 ## [1.0.4] - 2026-12-19
 

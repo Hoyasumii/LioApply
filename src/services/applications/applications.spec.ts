@@ -106,6 +106,33 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       );
     });
 
+    it('adds fitScore from job history by sentJobId or URL, and omits it otherwise', async () => {
+      const getFitScores = jest.fn().mockResolvedValue([
+        { id: 7, url: 'https://x.dev/7', score: 91 },
+        { id: 8, url: 'https://x.dev/8', score: 64 },
+      ]);
+      const service = new ApplicationTrackingService(
+        new ApplicationRepository(storageFile),
+        {
+          getFitScores,
+          getJobById: jest.fn().mockResolvedValue(null),
+        } as unknown as JobHistoryRepository,
+      );
+      await service.trackApplication({ title: 'A', sentJobId: 7 });
+      await service.trackApplication({ title: 'B', url: 'https://x.dev/8' });
+      await service.trackApplication({ title: 'C' });
+
+      const { applications } = await service.listApplications();
+      const scores = Object.fromEntries(
+        applications.map((a) => [a.title, a.fitScore]),
+      );
+      expect(scores).toEqual({ A: 91, B: 64, C: undefined });
+      expect(getFitScores).toHaveBeenCalledWith({
+        ids: [7],
+        urls: ['https://x.dev/8'],
+      });
+    });
+
     it('validates CreateApplicationDto and UpdateApplicationDto at runtime', () => {
       expect(() => CreateApplicationDto.validate({})).toThrow(
         BadRequestException,
@@ -139,6 +166,7 @@ describe('Job Application Tracking, Board & IMAP Email Sync (#16)', () => {
       expect(html).toContain('LioApply — Vagas Aplicadas');
       expect(html).toContain('kanbanView');
       expect(html).toContain('tableView');
+      expect(html).toContain('["interview","🗣️ Entrevista"]');
 
       const created = await controller.createApplication(
         CreateApplicationDto.validate({

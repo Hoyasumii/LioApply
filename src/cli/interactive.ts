@@ -8,10 +8,13 @@ import {
   ShellLineReader,
   ShellPrompts,
 } from '../interfaces/cli/cli.interface';
+import type { JobHistoryRepository } from '../repositories/job-history.repository';
 import type { LioAgentService } from '../services/agent/lio-agent.service';
+import type { ApplicationTrackingService } from '../services/applications/application-tracking.service';
 import type { StagehandBrowserService } from '../services/browser/stagehand-browser.service';
 import { BUILTIN_PROVIDER_PRESETS } from '../services/classifier/providers';
 import { renderCliBanner } from './banner';
+import { parseStage, renderBoard, renderJobs, stageNames } from './board';
 import {
   completeShellCommand,
   formatCommandList,
@@ -29,6 +32,8 @@ import {
   connectOrCreateEvolutionInstance,
   getEvolutionConnectionState,
   isEvolutionReachable,
+  isTcpPortOpen,
+  resolvePostgresTarget,
   startInfraContainers,
   waitForEvolutionReady,
   waitForPostgresReady,
@@ -51,7 +56,15 @@ interface ShellContext {
   reader: ShellLineReader;
   prompts: ShellPrompts;
   agent?: LioAgentService;
+  data?: ShellData;
   browser?: StagehandBrowserService;
+}
+
+interface ShellData {
+  tracking: ApplicationTrackingService;
+  /** Absent when PostgreSQL is offline. */
+  history?: JobHistoryRepository;
+  close: () => Promise<void>;
 }
 
 const print = (text: string) => process.stdout.write(`${text}\n`);
@@ -75,6 +88,39 @@ async function getBrowser(ctx: ShellContext): Promise<StagehandBrowserService> {
   return ctx.browser;
 }
 
+/** Shared by `/board`, `/jobs` and the agent, so all of them read the same storage. */
+async function getData(ctx: ShellContext): Promise<ShellData> {
+  if (!ctx.data) {
+    const { ApplicationRepository } =
+      await import('../repositories/application.repository.js');
+    const { JobHistoryRepository } =
+      await import('../repositories/job-history.repository.js');
+    const { ApplicationTrackingService } =
+      await import('../services/applications/application-tracking.service.js');
+    const { host, port } = resolvePostgresTarget();
+    const repo = (await isTcpPortOpen(host, port))
+      ? new ApplicationRepository()
+      : new ApplicationRepository(ctx.home.getPaths().applicationsFile);
+    let history: JobHistoryRepository | undefined;
+    await repo.onModuleInit();
+    if (repo.getStorageBackend() === 'postgres') {
+      history = new JobHistoryRepository();
+      await history.onModuleInit();
+    }
+    ctx.data = {
+      tracking: new ApplicationTrackingService(repo, history),
+      history,
+      close: async () => {
+        await Promise.allSettled([
+          repo.onModuleDestroy(),
+          history?.onModuleDestroy(),
+        ]);
+      },
+    };
+  }
+  return ctx.data;
+}
+
 async function getAgent(ctx: ShellContext): Promise<LioAgentService> {
   if (!ctx.agent) {
     const { AgentLlmService } =
@@ -85,6 +131,8 @@ async function getAgent(ctx: ShellContext): Promise<LioAgentService> {
       ctx.home,
       new AgentLlmService(ctx.home),
       await getBrowser(ctx),
+      undefined,
+      (await getData(ctx)).tracking,
     );
   }
   return ctx.agent;
@@ -120,6 +168,11 @@ async function handleUpCommand(ctx: ShellContext): Promise<void> {
   if (!('postgres' in result)) {
     print(`❌ ${sanitizeTerminalText(result.error ?? 'Falha no Docker.')}`);
     return;
+  }
+  if (result.postgres && ctx.data && !ctx.data.history) {
+    // Leave the JSON fallback now that PostgreSQL is up; the agent holds a reference to it.
+    ctx.data = undefined;
+    ctx.agent = undefined;
   }
   const pending = [
     ...(result.postgres ? [] : ['PostgreSQL']),
@@ -366,6 +419,37 @@ async function handleSearchCommand(ctx: ShellContext): Promise<void> {
   );
 }
 
+async function handleBoardCommand(
+  ctx: ShellContext,
+  stageInput: string,
+): Promise<void> {
+  const stage = stageInput ? parseStage(stageInput) : undefined;
+  if (stage === null) {
+    print(
+      `Estágio não reconhecido: "${stageInput}". Use: ${stageNames().join(', ')}.`,
+    );
+    return;
+  }
+  const { summary, applications } = await ctx.prompts.withSpinner(
+    '📊 Carregando candidaturas...',
+    async () =>
+      (await getData(ctx)).tracking.listApplications({ status: stage }),
+  );
+  print(renderBoard(summary, applications, stage));
+}
+
+async function handleJobsCommand(ctx: ShellContext): Promise<void> {
+  const jobs = await ctx.prompts.withSpinner(
+    '🔎 Carregando vagas...',
+    async () => (await getData(ctx)).history?.getRecentJobs(20),
+  );
+  print(
+    jobs
+      ? renderJobs(jobs)
+      : '⚠️ O histórico de vagas fica no PostgreSQL, que está offline. Use /up para subir os containers.',
+  );
+}
+
 async function handleLoginCommand(
   ctx: ShellContext,
   url: string,
@@ -431,6 +515,8 @@ const HANDLERS: Record<
   '/login': handleLoginCommand,
   '/up': handleUpCommand,
   '/search': handleSearchCommand,
+  '/board': handleBoardCommand,
+  '/jobs': handleJobsCommand,
   '/help': () => {
     print(formatCommandList());
   },
@@ -494,6 +580,9 @@ export async function runInteractiveCli(cwd = process.cwd()): Promise<void> {
   } finally {
     process.removeListener('SIGINT', onInterrupt);
     reader.close();
-    await ctx.browser?.onModuleDestroy();
+    await Promise.allSettled([
+      ctx.browser?.onModuleDestroy(),
+      ctx.data?.close(),
+    ]);
   }
 }

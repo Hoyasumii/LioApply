@@ -41,7 +41,27 @@ export class ApplicationTrackingService {
       }),
       this.repo.getSummary(),
     ]);
-    return { summary, applications };
+    return {
+      summary,
+      applications: await this.withFitScores(applications),
+    };
+  }
+
+  private async withFitScores(
+    applications: JobApplicationDto[],
+  ): Promise<JobApplicationDto[]> {
+    const scores =
+      (await this.historyRepo?.getFitScores?.({
+        ids: applications.flatMap((a) => a.sentJobId ?? []),
+        urls: applications.flatMap((a) => a.url || []),
+      })) ?? [];
+    if (!scores.length) return applications;
+    const byId = new Map(scores.map((s) => [s.id, s.score]));
+    const byUrl = new Map(scores.map((s) => [s.url, s.score]));
+    return applications.map((a) => {
+      const fitScore = byId.get(a.sentJobId ?? -1) ?? byUrl.get(a.url);
+      return fitScore === undefined ? a : { ...a, fitScore };
+    });
   }
 
   async getApplication(id: number): Promise<JobApplicationDto> {

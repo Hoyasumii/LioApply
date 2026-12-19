@@ -45,6 +45,8 @@ export type ShellCommandName =
   | '/login'
   | '/up'
   | '/search'
+  | '/board'
+  | '/jobs'
   | '/help'
   | '/exit';
 

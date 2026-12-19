@@ -12,6 +12,17 @@ export const APPLICATION_STATUSES = [
 ] as const;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  saved: '📌 Salvas',
+  applied: '📨 Aplicadas',
+  screening: '🔎 Triagem',
+  technical_test: '💻 Teste',
+  interview: '🗣️ Entrevista',
+  offer: '🎉 Proposta',
+  rejected: '❌ Negativa',
+  skipped: '⏭️ Ignoradas',
+};
+
 export type ApplicationEventSource =
   | 'manual'
   | 'email'
@@ -66,6 +77,8 @@ export interface JobApplicationDto {
   createdAt: string;
   updatedAt: string;
   events: ApplicationEventDto[];
+  /** Classifier score of the matching job in history, when one exists. */
+  fitScore?: number;
 }
 
 export interface ApplicationsSummaryDto {

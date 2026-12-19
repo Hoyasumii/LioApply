@@ -1,3 +1,5 @@
+import { APPLICATION_STATUS_LABELS } from '../../interfaces/applications/application.interface';
+
 export const renderApplicationBoardHtml = (): string => `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -59,7 +61,7 @@ export const renderApplicationBoardHtml = (): string => `<!DOCTYPE html>
     </div>
   </div>
   <script>
-    const COLS=[['saved','📌 Salvas'],['applied','📨 Aplicadas'],['screening','🔎 Triagem'],['technical_test','💻 Teste'],['interview','🗣️ Entrevista'],['offer','🎉 Proposta'],['rejected','❌ Negativa'],['skipped','⏭️ Ignoradas']];
+    const COLS=${JSON.stringify(Object.entries(APPLICATION_STATUS_LABELS))};
     const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     let apps=[], mode='kanban', dragId=null;
     $('apiKey').value=localStorage.getItem('lioapply_api_key')||'';
